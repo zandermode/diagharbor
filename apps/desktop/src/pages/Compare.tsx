@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { PageProps } from "../App";
 import { compareBundles, errorMessage } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { cn, deltaLabel, formatBytes, formatDateTime, formatNumber, formatUtc, shortenHash } from "../lib/format";
 import type { BundleDiff, FileDiff as FileDiffType, TextDiff } from "../types";
 import { ChangeBadge } from "../components/badges";
@@ -50,6 +51,7 @@ function StatCard({ label, value, tone = "neutral" }: { label: string; value: nu
 }
 
 function FileChangeRow({ file, selected, onSelect }: { file: FileDiffType; selected?: boolean; onSelect?: () => void }) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
@@ -65,14 +67,14 @@ function FileChangeRow({ file, selected, onSelect }: { file: FileDiffType; selec
       <div className="min-w-0 min-w-0 flex-1">
         <div className="break-all font-mono text-[11.5px] text-slate-200">{file.path}</div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10.5px] text-slate-500">
-          {file.before_size !== undefined ? <span>before {formatBytes(file.before_size)}</span> : null}
-          {file.after_size !== undefined ? <span>after {formatBytes(file.after_size)}</span> : null}
+          {file.before_size !== undefined ? <span>{t("before {size}", { size: formatBytes(file.before_size) })}</span> : null}
+          {file.after_size !== undefined ? <span>{t("after {size}", { size: formatBytes(file.after_size) })}</span> : null}
           {file.before_sha256 && file.after_sha256 && file.before_sha256 !== file.after_sha256 ? (
             <span className="font-mono">
               {shortenHash(file.before_sha256, 6)} → {shortenHash(file.after_sha256, 6)}
             </span>
           ) : null}
-          {file.binary ? <Badge tone="outline">binary</Badge> : null}
+          {file.binary ? <Badge tone="outline">{t("binary")}</Badge> : null}
           {file.note ? <span className="text-amber-300/80">{file.note}</span> : null}
         </div>
       </div>
@@ -81,6 +83,7 @@ function FileChangeRow({ file, selected, onSelect }: { file: FileDiffType; selec
 }
 
 export default function Compare({ bundles, activeBundleId, navigate }: PageProps) {
+  const { t } = useI18n();
   const [beforeId, setBeforeId] = useState<string>("");
   const [afterId, setAfterId] = useState<string>("");
   const [noText, setNoText] = useState(false);
@@ -111,7 +114,7 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
     async (b: string, a: string, skipText: boolean) => {
       if (!b || !a) return;
       if (b === a) {
-        setError("Select two different bundles to compare.");
+        setError(t("Select two different bundles to compare."));
         return;
       }
       setLoading(true);
@@ -129,7 +132,7 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
         setLoading(false);
       }
     },
-    [],
+    [t],
   );
 
   // Auto-run when two bundles are selected for the first time (and on explicit request).
@@ -173,11 +176,11 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
           <EmptyState
             className="h-full"
             icon={<GitCompareArrows className="h-5 w-5" />}
-            title="Two bundles are needed to compare"
-            description="Import a before bundle and an after bundle (for example, two sosreports or two Replicated Troubleshoot bundles). Files are matched by normalized path only — renames appear as removed + added."
+            title={t("Two bundles are needed to compare")}
+            description={t("Import a before bundle and an after bundle (for example, two sosreports or two Replicated Troubleshoot bundles). Files are matched by normalized path only — renames appear as removed + added.")}
             action={
               <Button variant="primary" onClick={() => navigate("import")}>
-                Import a bundle
+                {t("Import a bundle")}
               </Button>
             }
           />
@@ -191,8 +194,8 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
       {/* Selector bar */}
       <div className="shrink-0 border-b border-ink-700/60 bg-ink-900/40 px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Before (baseline)" className="min-w-[220px] flex-1">
-            <Select value={beforeId} onChange={(e) => setBeforeId(e.target.value)} aria-label="Before bundle">
+          <Field label={t("Before (baseline)")} className="min-w-[220px] flex-1">
+            <Select value={beforeId} onChange={(e) => setBeforeId(e.target.value)} aria-label={t("Before bundle")}>
               {bundles.map((b) => (
                 <option key={b.summary.bundle_id} value={b.summary.bundle_id}>
                   {b.summary.title} · {b.summary.adapter_id} · {formatDateTime(b.summary.imported_at)}
@@ -200,11 +203,11 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
               ))}
             </Select>
           </Field>
-          <Button variant="outline" size="icon" onClick={swap} title="Swap before and after" className="mb-0.5">
+          <Button variant="outline" size="icon" onClick={swap} title={t("Swap before and after")} className="mb-0.5">
             <ArrowLeftRight className="h-4 w-4" />
           </Button>
-          <Field label="After (changed)" className="min-w-[220px] flex-1">
-            <Select value={afterId} onChange={(e) => setAfterId(e.target.value)} aria-label="After bundle">
+          <Field label={t("After (changed)")} className="min-w-[220px] flex-1">
+            <Select value={afterId} onChange={(e) => setAfterId(e.target.value)} aria-label={t("After bundle")}>
               {bundles.map((b) => (
                 <option key={b.summary.bundle_id} value={b.summary.bundle_id}>
                   {b.summary.title} · {b.summary.adapter_id} · {formatDateTime(b.summary.imported_at)}
@@ -213,7 +216,7 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             </Select>
           </Field>
           <div className="mb-1">
-            <Checkbox checked={noText} onChange={setNoText} label="Skip text line diffs" />
+            <Checkbox checked={noText} onChange={setNoText} label={t("Skip text line diffs")} />
           </div>
           <Button
             variant="primary"
@@ -225,58 +228,58 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             }}
             className="mb-0.5"
           >
-            <GitCompareArrows className="h-4 w-4" /> Compare
+            <GitCompareArrows className="h-4 w-4" /> {t("Compare")}
           </Button>
         </div>
         {beforeId === afterId ? (
-          <div className="mt-2 text-[11.5px] text-amber-300/90">Choose two different bundles.</div>
+          <div className="mt-2 text-[11.5px] text-amber-300/90">{t("Choose two different bundles.")}</div>
         ) : null}
       </div>
 
       {error ? (
         <div className="shrink-0 p-3">
-          <Banner tone="error" title="Comparison failed">
+          <Banner tone="error" title={t("Comparison failed")}>
             {error}
           </Banner>
         </div>
       ) : null}
 
       {loading && !diff ? (
-        <Spinner label="Diffing bundles…" />
+        <Spinner label={t("Diffing bundles…")} />
       ) : !diff ? (
         <EmptyState
           icon={<GitCompareArrows className="h-5 w-5" />}
-          title="No comparison yet"
-          description="Pick a before and an after bundle, then press Compare."
+          title={t("No comparison yet")}
+          description={t("Pick a before and an after bundle, then press Compare.")}
         />
       ) : (
         <>
           {/* Summary */}
           <div className="shrink-0 space-y-2 border-b border-ink-700/60 bg-ink-950/30 px-4 py-3">
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-slate-400">
-              <Badge tone="info">before</Badge>
+              <Badge tone="info">{t("before")}</Badge>
               <span className="truncate font-medium text-slate-200" title={diff.before_title}>{diff.before_title}</span>
               <GitCompareArrows className="h-3.5 w-3.5 text-slate-600" />
-              <Badge tone="purple">after</Badge>
+              <Badge tone="purple">{t("after")}</Badge>
               <span className="truncate font-medium text-slate-200" title={diff.after_title}>{diff.after_title}</span>
-              <span className="ml-auto text-[11px] text-slate-600">generated {formatUtc(diff.generated_at)}</span>
+              <span className="ml-auto text-[11px] text-slate-600">{t("generated {time}", { time: formatUtc(diff.generated_at) })}</span>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-9">
-              <StatCard label="Files added" value={diff.summary.files_added} tone={diff.summary.files_added ? "good" : "neutral"} />
-              <StatCard label="Files removed" value={diff.summary.files_removed} tone={diff.summary.files_removed ? "bad" : "neutral"} />
-              <StatCard label="Files modified" value={diff.summary.files_modified} tone={diff.summary.files_modified ? "warn" : "neutral"} />
-              <StatCard label="Unchanged" value={diff.summary.files_unchanged} />
-              <StatCard label="Unknown" value={diff.summary.files_unknown} />
-              <StatCard label="Packages ±" value={`${diff.summary.packages_added}/${diff.summary.packages_removed}`} />
-              <StatCard label="Services changed" value={diff.summary.services_changed} />
-              <StatCard label="Containers changed" value={diff.summary.containers_changed} />
-              <StatCard label="System fields changed" value={diff.summary.system_changed} />
+              <StatCard label={t("Files added")} value={diff.summary.files_added} tone={diff.summary.files_added ? "good" : "neutral"} />
+              <StatCard label={t("Files removed")} value={diff.summary.files_removed} tone={diff.summary.files_removed ? "bad" : "neutral"} />
+              <StatCard label={t("Files modified")} value={diff.summary.files_modified} tone={diff.summary.files_modified ? "warn" : "neutral"} />
+              <StatCard label={t("Unchanged")} value={diff.summary.files_unchanged} />
+              <StatCard label={t("Unknown")} value={diff.summary.files_unknown} />
+              <StatCard label={t("Packages ±")} value={`${diff.summary.packages_added}/${diff.summary.packages_removed}`} />
+              <StatCard label={t("Services changed")} value={diff.summary.services_changed} />
+              <StatCard label={t("Containers changed")} value={diff.summary.containers_changed} />
+              <StatCard label={t("System fields changed")} value={diff.summary.system_changed} />
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <DeltaTile label="Events" before={diff.event_counts.before} after={diff.event_counts.after} delta={diff.event_counts.delta} />
-              <DeltaTile label="Errors" before={diff.error_counts.before} after={diff.error_counts.after} delta={diff.error_counts.delta} />
-              <DeltaTile label="Warnings" before={diff.warning_counts.before} after={diff.warning_counts.after} delta={diff.warning_counts.delta} />
-              <DeltaTile label="Critical findings" before={diff.critical_counts.before} after={diff.critical_counts.after} delta={diff.critical_counts.delta} />
+              <DeltaTile label={t("Events")} before={diff.event_counts.before} after={diff.event_counts.after} delta={diff.event_counts.delta} />
+              <DeltaTile label={t("Errors")} before={diff.error_counts.before} after={diff.error_counts.after} delta={diff.error_counts.delta} />
+              <DeltaTile label={t("Warnings")} before={diff.warning_counts.before} after={diff.warning_counts.after} delta={diff.warning_counts.delta} />
+              <DeltaTile label={t("Critical findings")} before={diff.critical_counts.before} after={diff.critical_counts.after} delta={diff.critical_counts.delta} />
             </div>
           </div>
 
@@ -284,16 +287,16 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
           <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-ink-700/60 bg-ink-900/30 px-3 py-1.5">
             {(
               [
-                ["files", `Files (${diff.summary.files_added + diff.summary.files_removed + diff.summary.files_modified} changed)`, FileDiff],
-                ["text", `Text diffs (${diff.text_diffs.length})`, FileCode2],
-                ["system", "System", Server],
-                ["packages", `Packages (${diff.packages.length})`, Package],
-                ["services", `Services (${diff.services.length})`, Layers],
-                ["containers", `Containers (${diff.containers.length})`, Boxes],
-                ["runtime", `Runtime (${diff.runtime.length})`, Terminal],
-                ["network", "Network", Network],
-                ["events", "Events", ListTree],
-                ["logs", `Logs (${diff.log_files.length})`, ShieldAlert],
+                ["files", t("Files ({count} changed)", { count: diff.summary.files_added + diff.summary.files_removed + diff.summary.files_modified }), FileDiff],
+                ["text", t("Text diffs ({count})", { count: diff.text_diffs.length }), FileCode2],
+                ["system", t("System"), Server],
+                ["packages", t("Packages ({count})", { count: diff.packages.length }), Package],
+                ["services", t("Services ({count})", { count: diff.services.length }), Layers],
+                ["containers", t("Containers ({count})", { count: diff.containers.length }), Boxes],
+                ["runtime", t("Runtime ({count})", { count: diff.runtime.length }), Terminal],
+                ["network", t("Network"), Network],
+                ["events", t("Events"), ListTree],
+                ["logs", t("Logs ({count})", { count: diff.log_files.length }), ShieldAlert],
               ] as Array<[DiffTab, string, typeof FileDiff]>
             ).map(([id, label, Icon]) => (
               <button
@@ -325,16 +328,16 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
                         fileFilter === f ? "bg-harbor/15 text-sky-200" : "text-slate-500 hover:bg-ink-800 hover:text-slate-300",
                       )}
                     >
-                      {f}
+                      {t(f)}
                     </button>
                   ))}
                   <span className="ml-auto pl-2 text-[11px] text-slate-500">
-                    {filteredFiles.length} of {diff.files.length} · matched by normalized path only
+                    {t("{shown} of {total} · matched by normalized path only", { shown: filteredFiles.length, total: diff.files.length })}
                   </span>
                 </div>
                 <div className="min-h-0 flex-1 overflow-auto">
                   {filteredFiles.length === 0 ? (
-                    <EmptyState title="No files in this view" description="Change the filter or compare different bundles." />
+                    <EmptyState title={t("No files in this view")} description={t("Change the filter or compare different bundles.")} />
                   ) : (
                     filteredFiles.map((f) => (
                       <FileChangeRow
@@ -359,13 +362,13 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
               diff.text_diffs.length === 0 ? (
                 <EmptyState
                   icon={<FileCode2 className="h-5 w-5" />}
-                  title="No line-level text diffs"
+                  title={t("No line-level text diffs")}
                   description={
                     noText
-                      ? "Text line diffs were skipped for this comparison. Uncheck “Skip text line diffs” and compare again."
+                      ? t("Text line diffs were skipped for this comparison. Uncheck “Skip text line diffs” and compare again.")
                       : diff.text_diffs_truncated
-                        ? "The number of text diffs exceeded the backend limit."
-                        : "No readable text files changed between these bundles, or changed files are binary / too large."
+                        ? t("The number of text diffs exceeded the backend limit.")
+                        : t("No readable text files changed between these bundles, or changed files are binary / too large.")
                   }
                 />
               ) : (
@@ -385,13 +388,13 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
                         <div className="mt-0.5 flex items-center gap-2 font-mono text-[10.5px]">
                           <span className="text-emerald-300">+{formatNumber(td.additions)}</span>
                           <span className="text-rose-300">−{formatNumber(td.deletions)}</span>
-                          {td.truncated ? <Badge tone="warning">truncated</Badge> : null}
+                          {td.truncated ? <Badge tone="warning">{t("truncated")}</Badge> : null}
                         </div>
                       </button>
                     ))}
                     {diff.text_diffs_truncated ? (
                       <div className="p-3 text-[11px] text-amber-300/80">
-                        More text diffs existed than the backend limit allows; only the first set is shown.
+                        {t("More text diffs existed than the backend limit allows; only the first set is shown.")}
                       </div>
                     ) : null}
                   </div>
@@ -407,13 +410,13 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 py-1.5 font-mono text-[10.5px] text-slate-500">
-                          <span>before {selectedTextDiff.before_sha256 ? shortenHash(selectedTextDiff.before_sha256, 8) : "—"}</span>
-                          <span>after {selectedTextDiff.after_sha256 ? shortenHash(selectedTextDiff.after_sha256, 8) : "—"}</span>
+                          <span>{t("before {hash}", { hash: selectedTextDiff.before_sha256 ? shortenHash(selectedTextDiff.before_sha256, 8) : "—" })}</span>
+                          <span>{t("after {hash}", { hash: selectedTextDiff.after_sha256 ? shortenHash(selectedTextDiff.after_sha256, 8) : "—" })}</span>
                         </div>
                         <DiffLineView lines={selectedTextDiff.lines} truncated={selectedTextDiff.truncated} />
                       </>
                     ) : (
-                      <EmptyState title="Select a file" description="Choose a changed text file on the left to view its line diff." />
+                      <EmptyState title={t("Select a file")} description={t("Choose a changed text file on the left to view its line diff.")} />
                     )}
                   </div>
                 </div>
@@ -426,10 +429,10 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
                   <table className="w-full text-left text-[12px]">
                     <thead>
                       <tr className="border-b border-ink-700/60 text-[10.5px] uppercase tracking-wider text-slate-500">
-                        <th className="px-3 py-2 font-medium">Field</th>
-                        <th className="px-3 py-2 font-medium">Before</th>
-                        <th className="px-3 py-2 font-medium">After</th>
-                        <th className="px-3 py-2 font-medium">Change</th>
+                        <th className="px-3 py-2 font-medium">{t("Field")}</th>
+                        <th className="px-3 py-2 font-medium">{t("Before")}</th>
+                        <th className="px-3 py-2 font-medium">{t("After")}</th>
+                        <th className="px-3 py-2 font-medium">{t("Change")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -448,7 +451,7 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
                 </Panel>
                 {diff.network.fields.length > 0 ? (
                   <div className="mt-3 text-[11.5px] text-slate-500">
-                    {diff.network.fields.length} network field change(s) — see the Network tab.
+                    {t("{count} network field change(s) — see the Network tab.", { count: diff.network.fields.length })}
                   </div>
                 ) : null}
               </div>
@@ -457,17 +460,17 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             {tab === "packages" ? (
               <div className="h-full overflow-auto p-3">
                 {diff.packages.length === 0 ? (
-                  <EmptyState icon={<Package className="h-5 w-5" />} title="No package differences" />
+                  <EmptyState icon={<Package className="h-5 w-5" />} title={t("No package differences")} />
                 ) : (
                   <Panel>
                     <table className="w-full text-left text-[12px]">
                       <thead>
                         <tr className="border-b border-ink-700/60 text-[10.5px] uppercase tracking-wider text-slate-500">
-                          <th className="px-3 py-2 font-medium">Change</th>
-                          <th className="px-3 py-2 font-medium">Manager</th>
-                          <th className="px-3 py-2 font-medium">Package</th>
-                          <th className="px-3 py-2 font-medium">Before</th>
-                          <th className="px-3 py-2 font-medium">After</th>
+                          <th className="px-3 py-2 font-medium">{t("Change")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Manager")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Package")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Before")}</th>
+                          <th className="px-3 py-2 font-medium">{t("After")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -490,17 +493,17 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             {tab === "services" ? (
               <div className="h-full overflow-auto p-3">
                 {diff.services.length === 0 ? (
-                  <EmptyState icon={<Layers className="h-5 w-5" />} title="No service differences" />
+                  <EmptyState icon={<Layers className="h-5 w-5" />} title={t("No service differences")} />
                 ) : (
                   <Panel>
                     <table className="w-full text-left text-[12px]">
                       <thead>
                         <tr className="border-b border-ink-700/60 text-[10.5px] uppercase tracking-wider text-slate-500">
-                          <th className="px-3 py-2 font-medium">Change</th>
-                          <th className="px-3 py-2 font-medium">Service</th>
-                          <th className="px-3 py-2 font-medium">Before state</th>
-                          <th className="px-3 py-2 font-medium">After state</th>
-                          <th className="px-3 py-2 font-medium">Enabled</th>
+                          <th className="px-3 py-2 font-medium">{t("Change")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Service")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Before state")}</th>
+                          <th className="px-3 py-2 font-medium">{t("After state")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Enabled")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -526,17 +529,17 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             {tab === "containers" ? (
               <div className="h-full overflow-auto p-3">
                 {diff.containers.length === 0 ? (
-                  <EmptyState icon={<Boxes className="h-5 w-5" />} title="No container differences" />
+                  <EmptyState icon={<Boxes className="h-5 w-5" />} title={t("No container differences")} />
                 ) : (
                   <Panel>
                     <table className="w-full text-left text-[12px]">
                       <thead>
                         <tr className="border-b border-ink-700/60 text-[10.5px] uppercase tracking-wider text-slate-500">
-                          <th className="px-3 py-2 font-medium">Change</th>
-                          <th className="px-3 py-2 font-medium">Container</th>
-                          <th className="px-3 py-2 font-medium">Before state</th>
-                          <th className="px-3 py-2 font-medium">After state</th>
-                          <th className="px-3 py-2 font-medium">Image</th>
+                          <th className="px-3 py-2 font-medium">{t("Change")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Container")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Before state")}</th>
+                          <th className="px-3 py-2 font-medium">{t("After state")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Image")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -561,17 +564,17 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             {tab === "runtime" ? (
               <div className="h-full overflow-auto p-3">
                 {diff.runtime.length === 0 ? (
-                  <EmptyState icon={<Terminal className="h-5 w-5" />} title="No runtime differences" />
+                  <EmptyState icon={<Terminal className="h-5 w-5" />} title={t("No runtime differences")} />
                 ) : (
                   <Panel>
                     <table className="w-full text-left text-[12px]">
                       <thead>
                         <tr className="border-b border-ink-700/60 text-[10.5px] uppercase tracking-wider text-slate-500">
-                          <th className="px-3 py-2 font-medium">Change</th>
-                          <th className="px-3 py-2 font-medium">Runtime</th>
-                          <th className="px-3 py-2 font-medium">Kind</th>
-                          <th className="px-3 py-2 font-medium">Before</th>
-                          <th className="px-3 py-2 font-medium">After</th>
+                          <th className="px-3 py-2 font-medium">{t("Change")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Runtime")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Kind")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Before")}</th>
+                          <th className="px-3 py-2 font-medium">{t("After")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -594,16 +597,16 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             {tab === "network" ? (
               <div className="h-full overflow-auto p-3">
                 {diff.network.fields.length === 0 ? (
-                  <EmptyState icon={<Network className="h-5 w-5" />} title="No network field differences" />
+                  <EmptyState icon={<Network className="h-5 w-5" />} title={t("No network field differences")} />
                 ) : (
                   <Panel>
                     <table className="w-full text-left text-[12px]">
                       <thead>
                         <tr className="border-b border-ink-700/60 text-[10.5px] uppercase tracking-wider text-slate-500">
-                          <th className="px-3 py-2 font-medium">Field</th>
-                          <th className="px-3 py-2 font-medium">Before</th>
-                          <th className="px-3 py-2 font-medium">After</th>
-                          <th className="px-3 py-2 font-medium">Change</th>
+                          <th className="px-3 py-2 font-medium">{t("Field")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Before")}</th>
+                          <th className="px-3 py-2 font-medium">{t("After")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Change")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -625,23 +628,23 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             {tab === "events" ? (
               <div className="h-full overflow-auto p-3">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <DeltaTile label="All events" before={diff.event_counts.before} after={diff.event_counts.after} delta={diff.event_counts.delta} />
-                  <DeltaTile label="Errors" before={diff.error_counts.before} after={diff.error_counts.after} delta={diff.error_counts.delta} />
-                  <DeltaTile label="Warnings" before={diff.warning_counts.before} after={diff.warning_counts.after} delta={diff.warning_counts.delta} />
-                  <DeltaTile label="Critical findings" before={diff.critical_counts.before} after={diff.critical_counts.after} delta={diff.critical_counts.delta} />
+                  <DeltaTile label={t("All events")} before={diff.event_counts.before} after={diff.event_counts.after} delta={diff.event_counts.delta} />
+                  <DeltaTile label={t("Errors")} before={diff.error_counts.before} after={diff.error_counts.after} delta={diff.error_counts.delta} />
+                  <DeltaTile label={t("Warnings")} before={diff.warning_counts.before} after={diff.warning_counts.after} delta={diff.warning_counts.delta} />
+                  <DeltaTile label={t("Critical findings")} before={diff.critical_counts.before} after={diff.critical_counts.after} delta={diff.critical_counts.delta} />
                 </div>
                 <Panel className="mt-3">
-                  <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">Event counts by source</div>
+                  <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">{t("Event counts by source")}</div>
                   {diff.event_counts_by_source.length === 0 ? (
-                    <div className="px-3 py-4 text-[12px] text-slate-500">No per-source event counts.</div>
+                    <div className="px-3 py-4 text-[12px] text-slate-500">{t("No per-source event counts.")}</div>
                   ) : (
                     <table className="w-full text-left text-[12px]">
                       <thead>
                         <tr className="border-b border-ink-700/50 text-[10.5px] uppercase tracking-wider text-slate-500">
-                          <th className="px-3 py-1.5 font-medium">Source</th>
-                          <th className="px-3 py-1.5 text-right font-medium">Before</th>
-                          <th className="px-3 py-1.5 text-right font-medium">After</th>
-                          <th className="px-3 py-1.5 text-right font-medium">Delta</th>
+                          <th className="px-3 py-1.5 font-medium">{t("Source")}</th>
+                          <th className="px-3 py-1.5 text-right font-medium">{t("Before")}</th>
+                          <th className="px-3 py-1.5 text-right font-medium">{t("After")}</th>
+                          <th className="px-3 py-1.5 text-right font-medium">{t("Delta")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -670,7 +673,7 @@ export default function Compare({ bundles, activeBundleId, navigate }: PageProps
             {tab === "logs" ? (
               <div className="h-full overflow-auto">
                 {diff.log_files.length === 0 ? (
-                  <EmptyState icon={<ShieldAlert className="h-5 w-5" />} title="No log file differences" />
+                  <EmptyState icon={<ShieldAlert className="h-5 w-5" />} title={t("No log file differences")} />
                 ) : (
                   diff.log_files.map((f) => <FileChangeRow key={f.path} file={f} />)
                 )}

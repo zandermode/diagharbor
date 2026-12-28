@@ -2,6 +2,31 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] — 2026-12-28
+
+Chinese language pack and switchable Simplified Chinese desktop UI, plus a Chinese project introduction.
+
+### Added
+
+- **Chinese language pack (简体中文)** — the entire desktop UI (all 12 pages, navigation, page titles/subtitles, shell banners, badges, code viewer, settings, dialogs and relative-time labels) can now be switched between English and 简体中文.
+  - New `apps/desktop/src/lib/i18n.tsx`: `Language` (`en` | `zh-CN`), `LANGUAGES`, `translate`, `I18nProvider`, `useI18n()` (`{ language, setLanguage, t }`), with `{name}` placeholder interpolation. English source strings are the keys; missing keys fall back to English. The default context (no provider) returns English unchanged, so existing tests and callers stay English.
+  - Per-area dictionaries under `apps/desktop/src/lib/locales/` (`common`, `dashboard`, `import`, `explorer`, `timeline`, `compare`, `findings`, `nested`, `merge`, `notebooks`, `reports`, `evidence`, `settings`) merged into `zhCN` (898 keys); no duplicate keys and no untranslated `t()` keys (checked by a one-off consistency script).
+  - Language switcher in the sidebar footer and in Settings → Preferences; choice is persisted in `localStorage` (`diagharbor.language`), applied immediately, and `document.documentElement.lang` is updated. On first launch the UI follows the browser/system language when it starts with `zh`, otherwise English.
+  - `timeAgo` in `lib/format.ts` follows the active language via a translator registered by `I18nProvider`; `Badge`/`SeverityBadge`/`KindBadge`/`ChangeBadge`/`TrustBadge`/`ParseStatusBadge`/`AuthenticityBadge`/`CheckStatusBadge` and `CodeView` translate their labels and tooltips.
+  - New Vitest coverage: `src/lib/i18n.test.ts` (translation, interpolation, fallback) and `src/lib/i18n-provider.test.tsx` (switching languages, persistence, `lang` attribute) — frontend suite now 19 tests.
+- **Chinese project introduction** — README now opens with a 中文简介 section (purpose, design principles, language-pack note), and the GitHub repository description is in Chinese.
+
+### Changed
+
+- Version bumped to **0.4.0**; `adapter_version` in bundle metadata is `0.4.0`.
+- README feature table notes the bilingual desktop UI.
+
+### Known limitations (0.4.0)
+
+- Backend (Rust) error messages, diagnostic detail strings, bundle-derived data (finding titles/descriptions, adapter names, limitation notes) and CLI output remain English; the language pack covers UI-authored text only.
+- The Chinese dictionary is maintained by hand; a missing key silently falls back to the English source string rather than failing the build.
+- Linux and macOS desktop apps remain built-but-not-interactively-run (see 0.3.0 limitations); the language switcher was verified by Vitest and the Vite production build on Windows, not by interactive GUI testing on Linux/macOS.
+
 ## [0.3.0] — 2026-12-28
 
 Cross-platform packaging and CI follow-up: Linux desktop packages, macOS/Linux CI verification, Release workflow fix and longer Linux fuzz sessions.
@@ -141,7 +166,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/zandermode/diagharbor/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/zandermode/diagharbor/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zandermode/diagharbor/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zandermode/diagharbor/releases/tag/v0.1.0

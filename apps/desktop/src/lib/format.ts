@@ -37,18 +37,28 @@ export function formatUtc(value?: string | null): string {
   return date.toISOString().replace(".000Z", "Z");
 }
 
+type Translator = (key: string, vars?: Record<string, string | number>) => string;
+
+let activeTranslator: Translator = (key, vars) =>
+  key.replace(/\{(\w+)\}/g, (match, name: string) => (vars && name in vars ? String(vars[name]) : match));
+
+/** Registered by the I18nProvider so non-React formatters can follow the active language. */
+export function setFormatTranslator(translator: Translator): void {
+  activeTranslator = translator;
+}
+
 export function timeAgo(value?: string | null): string {
   if (!value) return "—";
   const then = new Date(value).getTime();
   if (Number.isNaN(then)) return value;
   const seconds = Math.max(0, Math.floor((Date.now() - then) / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 60) return activeTranslator("{n}s ago", { n: seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return activeTranslator("{n}m ago", { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return activeTranslator("{n}h ago", { n: hours });
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return activeTranslator("{n}d ago", { n: days });
 }
 
 export function basename(path: string): string {

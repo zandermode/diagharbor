@@ -1,0 +1,72 @@
+﻿/** Chinese strings for the dashboard page. Keyed by the English source string. */
+export const dashboardZh: Record<string, string> = {
+  'Remove "{title}" from the DiagHarbor library?\n\nOnly the database record is removed. The original bundle file on disk is never modified or deleted.':
+    "确定要从 DiagHarbor 资料库中移除“{title}”吗？\n\n只会删除数据库记录，磁盘上的原始诊断包文件绝不会被修改或删除。",
+  "Loading workspace overview…": "正在加载工作区概览…",
+  "Dashboard error": "仪表盘错误",
+  "Universal Support Bundle Workbench": "通用支持包工作台",
+  "Every Diagnostic. One Workbench.": "所有诊断，一个工作台。",
+  "Import ZIP, 7z, TAR, TAR.GZ, TAR.XZ or directory bundles; detect the source format; browse, search, correlate, compare, verify and redact evidence — all locally.":
+    "导入 ZIP、7z、TAR、TAR.GZ、TAR.XZ 或目录形式的诊断包；自动识别来源格式；浏览、搜索、关联、对比、校验并脱敏证据——全程本地完成。",
+  "Import bundle": "导入诊断包",
+  "Open Explorer": "打开资源管理器",
+  Refresh: "刷新",
+  "Source changes detected": "检测到来源文件变化",
+  "Recorded size / modification time no longer matches the file on disk":
+    "记录的大小 / 修改时间与磁盘上的文件不再一致",
+  "source changed": "来源已变化",
+  "Re-import": "重新导入",
+  "source file is missing": "来源文件缺失",
+  "{detail} — stored analysis is unchanged; remove it from the library if no longer needed.":
+    "{detail}——已存储的分析结果保持不变；如不再需要，请从资料库中移除。",
+  "source missing": "来源缺失",
+  "Re-import replaces the library record for the same source path with a fresh analysis; the original file is only read. Change detection compares file size and modification time — a same-size edit that preserves the modification time is not detected.":
+    "重新导入会用全新的分析结果替换同一来源路径在资料库中的记录；原始文件仅被读取。变化检测会比较文件大小和修改时间——若编辑后文件大小不变且保留了修改时间，则无法检测到。",
+  "Imported bundles": "已导入诊断包",
+  "Latest {time}": "最近 {time}",
+  "No imports yet": "尚未导入任何诊断包",
+  "Events indexed": "已索引事件",
+  "{count} warnings": "{count} 条警告",
+  "Error events": "错误事件",
+  "Error + critical severity": "错误 + 严重级别",
+  Findings: "发现",
+  "{count} critical · all Inferred": "{count} 个严重 · 均为推断",
+  "Files / raw evidence": "文件 / 原始证据",
+  Reports: "报告",
+  "Local DB {size}": "本地数据库 {size}",
+  "Stored locally in SQLite. Originals are never modified.": "存储于本地 SQLite。原始文件绝不会被修改。",
+  Import: "导入",
+  "No bundles imported yet": "尚未导入任何诊断包",
+  "Import an sosreport, SUSE supportconfig, Replicated Troubleshoot bundle, DevDiag capsule, ReproPack or any generic archive to start exploring evidence.":
+    "导入 sosreport、SUSE supportconfig、Replicated Troubleshoot 诊断包、DevDiag capsule、ReproPack 或任意通用归档文件，开始探索证据。",
+  "Import your first bundle": "导入第一个诊断包",
+  Bundle: "诊断包",
+  Adapter: "适配器",
+  Status: "状态",
+  Events: "事件",
+  Files: "文件",
+  Imported: "导入时间",
+  Actions: "操作",
+  active: "当前",
+  "{count} errors": "{count} 个错误",
+  "{count} critical": "{count} 个严重",
+  "Open in Explorer": "在资源管理器中打开",
+  "Open timeline": "打开时间线",
+  "Compare with another bundle": "与其他诊断包对比",
+  "Remove from library (original file is not touched)": "从资料库中移除（不会改动原始文件）",
+  "Adapter registry": "适配器注册表",
+  "Specific adapters first; generic archive is the fallback": "优先使用专用适配器；通用归档作为后备",
+  "Epistemic contract": "认知约定",
+  "How DiagHarbor labels knowledge": "DiagHarbor 如何标注知识",
+  observed: "已观测",
+  inferred: "推断",
+  unknown: "未知",
+  "Read directly from bundle content; provenance points to path and line.":
+    "直接读取自诊断包内容；来源可追溯到路径和行号。",
+  "Derived by deterministic parsers or rules. Findings are always Inferred, never proven root cause.":
+    "由确定性解析器或规则推导得出。所有发现均为推断，绝非已证实的根本原因。",
+  "Not established by evidence. Unknown fields are never coerced into known values.":
+    "证据未能确立。未知字段绝不会被强行转为已知值。",
+  "SHA-256 integrity verification shows internal consistency only — it never authenticates the bundle origin. Nothing is uploaded to any server.":
+    "SHA-256 完整性校验仅表明内部一致性——它从不验证诊断包的来源。不会向任何服务器上传任何内容。",
+};

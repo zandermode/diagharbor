@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { errorMessage, getAppInfo, listBundles } from "./lib/api";
 import { cn } from "./lib/format";
+import { LANGUAGES, useI18n, type Language } from "./lib/i18n";
 import type { AppInfo, PageId, StoredBundle } from "./types";
 import { Badge, Banner, Button, Select, Spinner } from "./components/ui";
 import Dashboard from "./pages/Dashboard";
@@ -81,6 +82,7 @@ const PAGE_META: Record<PageId, { title: string; subtitle: string }> = {
 const ACTIVE_KEY = "diagharbor.activeBundle";
 
 export default function App() {
+  const { language, setLanguage, t } = useI18n();
   const [page, setPage] = useState<PageId>("dashboard");
   const [bundles, setBundles] = useState<StoredBundle[]>([]);
   const [activeBundleId, setActiveBundleIdState] = useState<string | null>(() => {
@@ -168,7 +170,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <Spinner label="Connecting to the local DiagHarbor backend…" />
+        <Spinner label={t("Connecting to the local DiagHarbor backend…")} />
       </div>
     );
   }
@@ -182,22 +184,22 @@ export default function App() {
               <WifiOff className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[15px] font-semibold text-slate-100">Desktop backend not connected</div>
+              <div className="text-[15px] font-semibold text-slate-100">{t("Desktop backend not connected")}</div>
               <div className="text-[12px] text-slate-500">
-                The UI has no mock data: every view reads from the local Rust backend.
+                {t("The UI has no mock data: every view reads from the local Rust backend.")}
               </div>
             </div>
           </div>
-          <Banner tone="error" className="mt-4" title="Backend call failed">
+          <Banner tone="error" className="mt-4" title={t("Backend call failed")}>
             {bootError}
           </Banner>
           <p className="mt-4 text-[12.5px] text-slate-400">
-            Launch the desktop application with <code className="mono rounded bg-ink-800 px-1.5 py-0.5">npm run tauri dev</code>{" "}
-            (or the installed DiagHarbor app). Opening the Vite dev server in a plain browser has no Tauri IPC bridge.
+            {t("Launch the desktop application with")} <code className="mono rounded bg-ink-800 px-1.5 py-0.5">npm run tauri dev</code>{" "}
+            {t("(or the installed DiagHarbor app). Opening the Vite dev server in a plain browser has no Tauri IPC bridge.")}
           </p>
           <div className="mt-4">
             <Button variant="primary" onClick={() => void boot()}>
-              Retry connection
+              {t("Retry connection")}
             </Button>
           </div>
         </div>
@@ -217,11 +219,11 @@ export default function App() {
           </div>
           <div className="min-w-0">
             <div className="text-[14.5px] font-bold tracking-tight text-slate-50">DiagHarbor</div>
-            <div className="truncate text-[10.5px] text-slate-500">Every Diagnostic. One Workbench.</div>
+            <div className="truncate text-[10.5px] text-slate-500">{t("Every Diagnostic. One Workbench.")}</div>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2.5" aria-label="Primary">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2.5" aria-label={t("Primary")}>
           {NAV.map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
@@ -245,7 +247,7 @@ export default function App() {
                 aria-current={active ? "page" : undefined}
               >
                 <Icon className={cn("h-4 w-4 shrink-0", active ? "text-harbor" : "text-slate-500 group-hover:text-slate-300")} />
-                <span className="flex-1 font-medium">{item.label}</span>
+                <span className="flex-1 font-medium" title={t(item.hint)}>{t(item.label)}</span>
                 {count !== null ? (
                   <span className="rounded-md bg-ink-800 px-1.5 py-0.5 font-mono text-[10.5px] text-slate-400">{count}</span>
                 ) : null}
@@ -258,9 +260,24 @@ export default function App() {
           <div className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.07] px-2.5 py-2">
             <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
             <div className="min-w-0">
-              <div className="text-[11.5px] font-semibold text-emerald-200">Local only</div>
-              <div className="text-[10.5px] text-emerald-200/60">No uploads · no telemetry</div>
+              <div className="text-[11.5px] font-semibold text-emerald-200">{t("Local only")}</div>
+              <div className="text-[10.5px] text-emerald-200/60">{t("No uploads · no telemetry")}</div>
             </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[10.5px] text-slate-500">{t("Language")}</span>
+            <Select
+              aria-label={t("Language")}
+              className="h-7 w-[122px] text-[11px]"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as Language)}
+            >
+              {LANGUAGES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
           </div>
           <div className="flex items-center justify-between px-1 text-[10.5px] text-slate-600">
             <span>{appInfo?.name ?? "DiagHarbor"} v{appInfo?.version ?? "0.1.0"}</span>
@@ -273,30 +290,34 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-[58px] shrink-0 items-center justify-between gap-4 border-b border-ink-700/60 bg-ink-900/60 px-5 backdrop-blur">
           <div className="min-w-0">
-            <h1 className="truncate text-[15px] font-semibold tracking-tight text-slate-100">{meta.title}</h1>
-            <p className="truncate text-[11.5px] text-slate-500">{meta.subtitle}</p>
+            <h1 className="truncate text-[15px] font-semibold tracking-tight text-slate-100">{t(meta.title)}</h1>
+            <p className="truncate text-[11.5px] text-slate-500">{t(meta.subtitle)}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
             {bundles.length === 0 ? (
-              <Badge tone="outline">no bundles imported</Badge>
+              <Badge tone="outline">{t("no bundles imported")}</Badge>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="label hidden xl:inline">Active bundle</span>
+                <span className="label hidden xl:inline">{t("Active bundle")}</span>
                 <Select
-                  aria-label="Active bundle"
+                  aria-label={t("Active bundle")}
                   className="h-8 w-[300px] text-[12px]"
                   value={activeBundleId ?? ""}
                   onChange={(e) => setActiveBundleId(e.target.value || null)}
                 >
                   {bundles.map((b) => (
                     <option key={b.summary.bundle_id} value={b.summary.bundle_id}>
-                      {b.summary.title} · {b.summary.adapter_id} · {b.summary.event_count} events
+                      {t("{title} · {adapter} · {events} events", {
+                        title: b.summary.title,
+                        adapter: b.summary.adapter_id,
+                        events: b.summary.event_count,
+                      })}
                     </option>
                   ))}
                 </Select>
               </div>
             )}
-            {activeBundle ? <Badge tone="info" title="Adapter that parsed the active bundle">{activeBundle.summary.adapter_id}</Badge> : null}
+            {activeBundle ? <Badge tone="info" title={t("Adapter that parsed the active bundle")}>{activeBundle.summary.adapter_id}</Badge> : null}
           </div>
         </header>
 

@@ -28,6 +28,7 @@ import {
   setSetting,
 } from "../lib/api";
 import { formatDateTime } from "../lib/format";
+import { LANGUAGES, useI18n, type Language } from "../lib/i18n";
 import type { AdapterDto } from "../types";
 import { AdapterBadge } from "../components/badges";
 import { Badge, Banner, Button, Checkbox, Field, Input, Panel, PanelHeader, Select, Spinner } from "../components/ui";
@@ -80,6 +81,7 @@ function validate(key: keyof Prefs, value: string): string | null {
 }
 
 export default function Settings({ appInfo }: PageProps) {
+  const { language, setLanguage, t } = useI18n();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [saved, setSaved] = useState<Prefs>(DEFAULTS);
   const [adapters, setAdapters] = useState<AdapterDto[]>([]);
@@ -124,7 +126,7 @@ export default function Settings({ appInfo }: PageProps) {
     for (const key of dirtyKeys) {
       const problem = validate(key, prefs[key]);
       if (problem) {
-        setError(`Setting "${key}" ${problem}.`);
+        setError(t('Setting "{key}" {problem}.', { key, problem: t(problem) }));
         return;
       }
     }
@@ -136,8 +138,10 @@ export default function Settings({ appInfo }: PageProps) {
       setSaved(prefs);
       setNotice(
         dirtyKeys.length === 0
-          ? "Nothing to save — preferences already match the stored values."
-          : `Saved ${dirtyKeys.length} preference(s). Some take effect the next time the relevant view is opened.`,
+          ? t("Nothing to save — preferences already match the stored values.")
+          : t("Saved {count} preference(s). Some take effect the next time the relevant view is opened.", {
+              count: dirtyKeys.length,
+            }),
       );
     } catch (err) {
       setError(errorMessage(err));
@@ -147,7 +151,7 @@ export default function Settings({ appInfo }: PageProps) {
   };
 
   const resetAll = async () => {
-    if (!window.confirm("Reset all DiagHarbor preferences to their defaults?")) return;
+    if (!window.confirm(t("Reset all DiagHarbor preferences to their defaults?"))) return;
     setResetting(true);
     setError(null);
     setNotice(null);
@@ -157,7 +161,7 @@ export default function Settings({ appInfo }: PageProps) {
       }
       setPrefs(DEFAULTS);
       setSaved(DEFAULTS);
-      setNotice("Preferences were reset to defaults.");
+      setNotice(t("Preferences were reset to defaults."));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -171,7 +175,7 @@ export default function Settings({ appInfo }: PageProps) {
     const signature = pluginSignaturePath.trim();
     const publicKey = pluginPublicKey.trim();
     if ((signature.length > 0) !== (publicKey.length > 0)) {
-      setError("To verify a signed plugin, provide both a signature file and the expected public key (or neither).");
+      setError(t("To verify a signed plugin, provide both a signature file and the expected public key (or neither)."));
       return;
     }
     try {
@@ -182,8 +186,14 @@ export default function Settings({ appInfo }: PageProps) {
       setAdapters(await listAdapters());
       setNotice(
         signature
-          ? `Loaded signed WASM plugin "${plugin.name}" (${plugin.id} v${plugin.version}); its detached signature was verified against the supplied public key.`
-          : `Loaded WASM plugin "${plugin.name}" (${plugin.id} v${plugin.version}). No signature was verified — only load plugin files you trust.`,
+          ? t(
+              'Loaded signed WASM plugin "{name}" ({id} v{version}); its detached signature was verified against the supplied public key.',
+              { name: plugin.name, id: plugin.id, version: plugin.version },
+            )
+          : t(
+              'Loaded WASM plugin "{name}" ({id} v{version}). No signature was verified — only load plugin files you trust.',
+              { name: plugin.name, id: plugin.id, version: plugin.version },
+            ),
       );
     } catch (err) {
       setError(errorMessage(err));
@@ -195,7 +205,10 @@ export default function Settings({ appInfo }: PageProps) {
   const removeLoadedPlugin = async (plugin: AdapterDto) => {
     if (
       !window.confirm(
-        `Unload WASM plugin "${plugin.name}" (${plugin.id})?\n\nBundles already imported are not affected.`,
+        t('Unload WASM plugin "{name}" ({id})?\n\nBundles already imported are not affected.', {
+          name: plugin.name,
+          id: plugin.id,
+        }),
       )
     ) {
       return;
@@ -206,7 +219,7 @@ export default function Settings({ appInfo }: PageProps) {
     try {
       await removePlugin(plugin.id);
       setAdapters(await listAdapters());
-      setNotice(`Unloaded plugin ${plugin.id}.`);
+      setNotice(t("Unloaded plugin {id}.", { id: plugin.id }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -214,13 +227,13 @@ export default function Settings({ appInfo }: PageProps) {
     }
   };
 
-  if (loading) return <Spinner label="Loading settings…" />;
+  if (loading) return <Spinner label={t("Loading settings…")} />;
 
   return (
     <div className="h-full overflow-y-auto p-5">
       <div className="mx-auto max-w-[1400px] space-y-4">
         {error ? (
-          <Banner tone="error" title="Settings error">
+          <Banner tone="error" title={t("Settings error")}>
             {error}
           </Banner>
         ) : null}
@@ -230,37 +243,48 @@ export default function Settings({ appInfo }: PageProps) {
           {/* Preferences */}
           <Panel>
             <PanelHeader
-              title="Preferences"
-              subtitle="Stored in the local SQLite database"
+              title={t("Preferences")}
+              subtitle={t("Stored in the local SQLite database")}
               icon={<SettingsIcon className="h-4 w-4" />}
               actions={
                 <Button size="sm" variant="primary" loading={saving} disabled={dirtyKeys.length === 0} onClick={() => void save()}>
-                  <Save className="h-3.5 w-3.5" /> Save {dirtyKeys.length > 0 ? `(${dirtyKeys.length})` : ""}
+                  <Save className="h-3.5 w-3.5" /> {t("Save")} {dirtyKeys.length > 0 ? `(${dirtyKeys.length})` : ""}
                 </Button>
               }
             />
             <div className="space-y-4 p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t("Language")} hint={t("Interface language. Takes effect immediately and is stored locally.")}>
+                  <Select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+                    {LANGUAGES.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
               <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 p-1">
                 <Checkbox
                   checked={prefs.default_redaction === "true"}
                   onChange={(v) => setPrefs((p) => ({ ...p, default_redaction: v ? "true" : "false" }))}
-                  label="Enable redaction by default in Reports"
-                  description="When on, the Reports page starts with all built-in redaction categories enabled."
+                  label={t("Enable redaction by default in Reports")}
+                  description={t("When on, the Reports page starts with all built-in redaction categories enabled.")}
                 />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Report default format" hint="Preselected export format on the Reports page.">
+                <Field label={t("Report default format")} hint={t("Preselected export format on the Reports page.")}>
                   <Select
                     value={prefs.report_default_format}
                     onChange={(e) => setPrefs((p) => ({ ...p, report_default_format: e.target.value }))}
                   >
-                    <option value="html">HTML (offline)</option>
+                    <option value="html">{t("HTML (offline)")}</option>
                     <option value="markdown">Markdown</option>
                     <option value="json">JSON</option>
                   </Select>
                 </Field>
-                <Field label="Explorer chunk size (KiB)" hint="16–256. Larger chunks mean fewer reads per page.">
+                <Field label={t("Explorer chunk size (KiB)")} hint={t("16–256. Larger chunks mean fewer reads per page.")}>
                   <Input
                     className="font-mono"
                     inputMode="numeric"
@@ -268,7 +292,7 @@ export default function Settings({ appInfo }: PageProps) {
                     onChange={(e) => setPrefs((p) => ({ ...p, explorer_chunk_kb: e.target.value.replace(/[^0-9]/g, "") }))}
                   />
                 </Field>
-                <Field label="Timeline max events" hint="50–100000. Upper bound applied to timeline queries.">
+                <Field label={t("Timeline max events")} hint={t("50–100000. Upper bound applied to timeline queries.")}>
                   <Input
                     className="font-mono"
                     inputMode="numeric"
@@ -276,7 +300,7 @@ export default function Settings({ appInfo }: PageProps) {
                     onChange={(e) => setPrefs((p) => ({ ...p, timeline_max_events: e.target.value.replace(/[^0-9]/g, "") }))}
                   />
                 </Field>
-                <Field label="Search context lines" hint="0–50. Lines shown before and after each search hit.">
+                <Field label={t("Search context lines")} hint={t("0–50. Lines shown before and after each search hit.")}>
                   <Input
                     className="font-mono"
                     inputMode="numeric"
@@ -288,10 +312,12 @@ export default function Settings({ appInfo }: PageProps) {
 
               <div className="flex items-center justify-between gap-3 border-t border-ink-700/50 pt-3">
                 <span className="text-[11.5px] text-slate-500">
-                  {dirtyKeys.length > 0 ? `${dirtyKeys.length} unsaved change(s)` : "All preferences saved"}
+                  {dirtyKeys.length > 0
+                    ? t("{count} unsaved change(s)", { count: dirtyKeys.length })
+                    : t("All preferences saved")}
                 </span>
                 <Button variant="ghost" size="sm" loading={resetting} onClick={() => void resetAll()}>
-                  <RotateCcw className="h-3.5 w-3.5" /> Reset to defaults
+                  <RotateCcw className="h-3.5 w-3.5" /> {t("Reset to defaults")}
                 </Button>
               </div>
             </div>
@@ -299,53 +325,52 @@ export default function Settings({ appInfo }: PageProps) {
 
           {/* Local data locations */}
           <Panel>
-            <PanelHeader title="Local data" subtitle="Everything stays on this machine" icon={<Database className="h-4 w-4" />} />
+            <PanelHeader title={t("Local data")} subtitle={t("Everything stays on this machine")} icon={<Database className="h-4 w-4" />} />
             <div className="space-y-3 p-4 text-[12px]">
               {appInfo ? (
                 <>
                   <div className="flex items-start gap-2.5">
                     <FolderCog className="mt-0.5 h-4 w-4 shrink-0 text-harbor" />
                     <div className="min-w-0">
-                      <div className="label">Application data directory</div>
+                      <div className="label">{t("Application data directory")}</div>
                       <div className="mt-0.5 break-all font-mono text-[11.5px] text-slate-300">{appInfo.data_dir}</div>
                     </div>
                   </div>
                   <div className="flex items-start gap-2.5">
                     <FolderCog className="mt-0.5 h-4 w-4 shrink-0 text-harbor" />
                     <div className="min-w-0 min-w-0">
-                      <div className="label">Reports directory</div>
+                      <div className="label">{t("Reports directory")}</div>
                       <div className="mt-0.5 break-all font-mono text-[11.5px] text-slate-300">{appInfo.reports_dir}</div>
                     </div>
                   </div>
                   <div className="flex items-start gap-2.5">
                     <Database className="mt-0.5 h-4 w-4 shrink-0 text-harbor" />
                     <div className="min-w-0">
-                      <div className="label">SQLite database</div>
+                      <div className="label">{t("SQLite database")}</div>
                       <div className="mt-0.5 break-all font-mono text-[11.5px] text-slate-300">{appInfo.db_path}</div>
                       <div className="mt-1 text-[11px] text-slate-500">
-                        Stores bundle summaries, parsed IR, cached reports and preferences. Removing a bundle from the
-                        library deletes only its database record; source files on disk are never modified or deleted.
+                        {t("Stores bundle summaries, parsed IR, cached reports and preferences. Removing a bundle from the library deletes only its database record; source files on disk are never modified or deleted.")}
                       </div>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2">
-                      <div className="label">Version</div>
+                      <div className="label">{t("Version")}</div>
                       <div className="mt-0.5 font-mono text-slate-200">{appInfo.version}</div>
                     </div>
                     <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2">
-                      <div className="label">Platform</div>
+                      <div className="label">{t("Platform")}</div>
                       <div className="mt-0.5 font-mono text-slate-200">{appInfo.platform}</div>
                     </div>
                   </div>
                 </>
               ) : (
-                <div className="text-slate-500">Application info is unavailable.</div>
+                <div className="text-slate-500">{t("Application info is unavailable.")}</div>
               )}
               <div className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-[11.5px] text-emerald-200">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
-                {appInfo?.offline ? "Offline mode: no network features are enabled." : "Local-only processing."} No
-                telemetry, no analytics, no automatic uploads.
+                {appInfo?.offline ? t("Offline mode: no network features are enabled.") : t("Local-only processing.")}{" "}
+                {t("No telemetry, no analytics, no automatic uploads.")}
               </div>
             </div>
           </Panel>
@@ -354,19 +379,19 @@ export default function Settings({ appInfo }: PageProps) {
         {/* Adapters */}
         <Panel>
           <PanelHeader
-            title="Adapter registry"
-            subtitle="Each adapter is independent and may be enabled or extended without modifying the others"
+            title={t("Adapter registry")}
+            subtitle={t("Each adapter is independent and may be enabled or extended without modifying the others")}
             icon={<Plug className="h-4 w-4" />}
             actions={
               <Button size="sm" variant="outline" loading={pluginBusy === "load"} onClick={() => void loadPluginFromDialog()}>
-                <FileCode2 className="h-3.5 w-3.5" /> Load .wasm plugin
+                <FileCode2 className="h-3.5 w-3.5" /> {t("Load .wasm plugin")}
               </Button>
             }
           />
           <div className="grid gap-3 border-b border-ink-700/50 px-4 py-3 md:grid-cols-2">
             <Field
-              label="Plugin signature (optional)"
-              hint="Detached signature JSON (created with `diagharbor plugin-sign`). Must be paired with the expected public key."
+              label={t("Plugin signature (optional)")}
+              hint={t("Detached signature JSON (created with `diagharbor plugin-sign`). Must be paired with the expected public key.")}
             >
               <div className="flex gap-2">
                 <Input
@@ -384,18 +409,18 @@ export default function Settings({ appInfo }: PageProps) {
                     });
                   }}
                 >
-                  Browse…
+                  {t("Browse…")}
                 </Button>
               </div>
             </Field>
             <Field
-              label="Expected public key (optional)"
-              hint="64-hex Ed25519 public key, or a path to a key/signature JSON containing `public_key`."
+              label={t("Expected public key (optional)")}
+              hint={t("64-hex Ed25519 public key, or a path to a key/signature JSON containing `public_key`.")}
             >
               <div className="flex gap-2">
                 <Input
                   className="font-mono"
-                  placeholder="hex public key or key file path"
+                  placeholder={t("hex public key or key file path")}
                   value={pluginPublicKey}
                   onChange={(e) => setPluginPublicKey(e.target.value)}
                 />
@@ -408,7 +433,7 @@ export default function Settings({ appInfo }: PageProps) {
                     });
                   }}
                 >
-                  Browse…
+                  {t("Browse…")}
                 </Button>
               </div>
             </Field>
@@ -417,14 +442,14 @@ export default function Settings({ appInfo }: PageProps) {
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="border-b border-ink-700/60 text-[10.5px] uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-2 font-medium">Adapter</th>
-                  <th className="px-3 py-2 font-medium">Name</th>
-                  <th className="px-3 py-2 font-medium">Version</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Supported upstream versions</th>
-                  <th className="px-3 py-2 font-medium">Source reference</th>
-                  <th className="px-3 py-2 font-medium">Origin</th>
-                  <th className="px-4 py-2 text-right font-medium">Actions</th>
+                  <th className="px-4 py-2 font-medium">{t("Adapter")}</th>
+                  <th className="px-3 py-2 font-medium">{t("Name")}</th>
+                  <th className="px-3 py-2 font-medium">{t("Version")}</th>
+                  <th className="px-3 py-2 font-medium">{t("Status")}</th>
+                  <th className="px-3 py-2 font-medium">{t("Supported upstream versions")}</th>
+                  <th className="px-3 py-2 font-medium">{t("Source reference")}</th>
+                  <th className="px-3 py-2 font-medium">{t("Origin")}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -436,20 +461,20 @@ export default function Settings({ appInfo }: PageProps) {
                     <td className="px-3 py-2.5 text-slate-200">{a.name}</td>
                     <td className="px-3 py-2.5 font-mono text-[11.5px] text-slate-400">{a.version}</td>
                     <td className="px-3 py-2.5">
-                      <Badge tone={a.status === "stable" ? "success" : a.status === "beta" ? "warning" : "outline"}>{a.status}</Badge>
+                      <Badge tone={a.status === "stable" ? "success" : a.status === "beta" ? "warning" : "outline"}>{t(a.status)}</Badge>
                     </td>
                     <td className="px-3 py-2.5 font-mono text-[11.5px] text-slate-300">{a.supported_versions.join(", ")}</td>
                     <td className="max-w-[380px] px-3 py-2.5 text-[11.5px] text-slate-400">{a.source_reference}</td>
                     <td className="px-3 py-2.5">
                       {a.source === "wasm" ? (
                         <div className="space-y-1">
-                          <Badge tone="purple">wasm plugin</Badge>
+                          <Badge tone="purple">{t("wasm plugin")}</Badge>
                           <div className="max-w-[180px] break-all font-mono text-[10.5px] text-slate-500" title={a.sha256}>
-                            sha256 {a.sha256 ? `${a.sha256.slice(0, 16)}…` : "unknown"}
+                            sha256 {a.sha256 ? `${a.sha256.slice(0, 16)}…` : t("unknown")}
                           </div>
                         </div>
                       ) : (
-                        <Badge tone="neutral">built-in</Badge>
+                        <Badge tone="neutral">{t("built-in")}</Badge>
                       )}
                     </td>
                     <td className="px-4 py-2.5 text-right">
@@ -457,7 +482,7 @@ export default function Settings({ appInfo }: PageProps) {
                         <Button
                           size="sm"
                           variant="ghost"
-                          title="Unload this plugin"
+                          title={t("Unload this plugin")}
                           loading={pluginBusy === a.id}
                           onClick={() => void removeLoadedPlugin(a)}
                         >
@@ -474,19 +499,17 @@ export default function Settings({ appInfo }: PageProps) {
           </div>
           <div className="space-y-1.5 border-t border-ink-700/50 px-4 py-2.5 text-[11px] leading-relaxed text-slate-500">
             <p>
-              Adapters recognise bundles from content (upstream manifests, markers and data layout) — never from filenames
-              alone. An adapter that recognises a bundle but not its declared version rejects it explicitly; otherwise the
-              Generic Archive fallback handles the bundle without inventing system fields.
+              {t("Adapters recognise bundles from content (upstream manifests, markers and data layout) — never from filenames alone. An adapter that recognises a bundle but not its declared version rejects it explicitly; otherwise the Generic Archive fallback handles the bundle without inventing system fields.")}
             </p>
             <p>
-              WebAssembly plugins run in a <code className="mono rounded bg-ink-800 px-1 text-slate-400">wasmi</code> sandbox
-              with zero host imports, a fresh store per call, a memory ceiling, a fuel budget and host-side IR sanitisation
-              (findings are always forced to <em>Inferred</em>, authenticity to <em>not verified</em>). Loaded plugins are
-              remembered across restarts: on startup DiagHarbor re-reads the file, requires its SHA-256 to match the
-              recorded value, and re-verifies the detached signature when one was supplied (a changed or unverifiable
-              plugin is skipped, never loaded). Unsigned plugins are still accepted but are marked as unverified — only
-              load <code className="mono rounded bg-ink-800 px-1 text-slate-400">.wasm</code> files you trust. The call
-              timeout is a soft wall-clock deadline backed by the fuel budget.
+              {t("WebAssembly plugins run in a")}{" "}
+              <code className="mono rounded bg-ink-800 px-1 text-slate-400">wasmi</code>{" "}
+              {t("sandbox with zero host imports, a fresh store per call, a memory ceiling, a fuel budget and host-side IR sanitisation (findings are always forced to")}{" "}
+              <em>{t("Inferred")}</em>
+              {t(", authenticity to")} <em>{t("not verified")}</em>
+              {t("). Loaded plugins are remembered across restarts: on startup DiagHarbor re-reads the file, requires its SHA-256 to match the recorded value, and re-verifies the detached signature when one was supplied (a changed or unverifiable plugin is skipped, never loaded). Unsigned plugins are still accepted but are marked as unverified — only load")}{" "}
+              <code className="mono rounded bg-ink-800 px-1 text-slate-400">.wasm</code>{" "}
+              {t("files you trust. The call timeout is a soft wall-clock deadline backed by the fuel budget.")}
             </p>
           </div>
         </Panel>
@@ -494,7 +517,7 @@ export default function Settings({ appInfo }: PageProps) {
         {/* Security posture */}
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel>
-            <PanelHeader title="Security posture" subtitle="What DiagHarbor enforces" icon={<Lock className="h-4 w-4" />} />
+            <PanelHeader title={t("Security posture")} subtitle={t("What DiagHarbor enforces")} icon={<Lock className="h-4 w-4" />} />
             <ul className="space-y-2 p-4 text-[12px] text-slate-400">
               {[
                 "Bundles are read-only, streamed and never extracted to disk.",
@@ -508,42 +531,39 @@ export default function Settings({ appInfo }: PageProps) {
               ].map((line, i) => (
                 <li key={i} className="flex gap-2">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                  {line}
+                  {t(line)}
                 </li>
               ))}
               <li className="flex gap-2">
                 <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400/80" />
-                Integrity verification (SHA-256) proves internal consistency only — it is not proof of authenticity or
-                origin.
+                {t("Integrity verification (SHA-256) proves internal consistency only — it is not proof of authenticity or origin.")}
               </li>
             </ul>
           </Panel>
 
           <Panel>
-            <PanelHeader title="About DiagHarbor" icon={<Anchor className="h-4 w-4" />} />
+            <PanelHeader title={t("About DiagHarbor")} icon={<Anchor className="h-4 w-4" />} />
             <div className="space-y-3 p-4 text-[12px] leading-relaxed text-slate-400">
               <div className="text-[15px] font-bold tracking-tight text-slate-100">DiagHarbor</div>
-              <div className="text-[12px] text-harbor/90">Every Diagnostic. One Workbench.</div>
+              <div className="text-[12px] text-harbor/90">{t("Every Diagnostic. One Workbench.")}</div>
               <p>
-                A universal, format-agnostic, privacy-first support bundle workbench. Import diagnostic bundles from
-                many sources, normalise them into one epistemic Intermediate Representation, then explore, search,
-                correlate, compare, verify, redact and report — entirely on your machine.
+                {t("A universal, format-agnostic, privacy-first support bundle workbench. Import diagnostic bundles from many sources, normalise them into one epistemic Intermediate Representation, then explore, search, correlate, compare, verify, redact and report — entirely on your machine.")}
               </p>
               <div className="grid grid-cols-2 gap-2 pt-1 text-[11.5px]">
                 <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2">
-                  <div className="label">Observed</div>
-                  <div className="mt-0.5 text-slate-400">Read directly from evidence with provenance.</div>
+                  <div className="label">{t("Observed")}</div>
+                  <div className="mt-0.5 text-slate-400">{t("Read directly from evidence with provenance.")}</div>
                 </div>
                 <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2">
-                  <div className="label">Inferred</div>
-                  <div className="mt-0.5 text-slate-400">Derived by deterministic parsers or rules.</div>
+                  <div className="label">{t("Inferred")}</div>
+                  <div className="mt-0.5 text-slate-400">{t("Derived by deterministic parsers or rules.")}</div>
                 </div>
                 <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2">
-                  <div className="label">Unknown</div>
-                  <div className="mt-0.5 text-slate-400">Not established; never coerced to a known value.</div>
+                  <div className="label">{t("Unknown")}</div>
+                  <div className="mt-0.5 text-slate-400">{t("Not established; never coerced to a known value.")}</div>
                 </div>
                 <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2">
-                  <div className="label">Loaded</div>
+                  <div className="label">{t("Loaded")}</div>
                   <div className="mt-0.5 text-slate-400">{formatDateTime(new Date().toISOString())}</div>
                 </div>
               </div>

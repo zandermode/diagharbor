@@ -13,6 +13,7 @@ import {
 import type { PageProps } from "../App";
 import { errorMessage, eventContext, getSettings, getTimeline } from "../lib/api";
 import { cn, formatNumber, formatUtc } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import { EVENT_KINDS, SEVERITIES } from "../types";
 import type { ContextWindow, DiagnosticEvent, Timeline } from "../types";
 import { KindBadge, SeverityBadge, TrustBadge } from "../components/badges";
@@ -40,6 +41,7 @@ function EventRow({
   active: boolean;
   onSelect: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
@@ -51,7 +53,7 @@ function EventRow({
     >
       <div className="flex items-center gap-2">
         <span className="w-[150px] shrink-0 font-mono text-[11px] text-slate-400">
-          {event.timestamp_utc ? formatUtc(event.timestamp_utc) : "undated"}
+          {event.timestamp_utc ? formatUtc(event.timestamp_utc) : t("undated")}
         </span>
         <SeverityBadge severity={event.severity} />
         <KindBadge kind={event.kind} />
@@ -81,6 +83,7 @@ function EventDetail({
   loading: boolean;
   onOpenEvidence: (ev: DiagnosticEvent) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-3.5 p-3.5">
       <div>
@@ -95,18 +98,18 @@ function EventDetail({
 
       <dl className="space-y-2 rounded-lg border border-ink-700/60 bg-ink-950/50 p-2.5 text-[11.5px]">
         <div>
-          <dt className="label">Timestamp (UTC)</dt>
+          <dt className="label">{t("Timestamp (UTC)")}</dt>
           <dd className="mt-0.5 font-mono text-slate-200">
-            {event.timestamp_utc ? formatUtc(event.timestamp_utc) : "Unknown — not placed on the UTC axis"}
+            {event.timestamp_utc ? formatUtc(event.timestamp_utc) : t("Unknown — not placed on the UTC axis")}
           </dd>
         </div>
         <div>
-          <dt className="label">Original timestamp</dt>
+          <dt className="label">{t("Original timestamp")}</dt>
           <dd className="mt-0.5 break-all font-mono text-[11px] text-slate-400">{event.timestamp_raw ?? "—"}</dd>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <div>
-            <dt className="label">Timezone</dt>
+            <dt className="label">{t("Timezone")}</dt>
             <dd className="mt-0.5 font-mono text-slate-300">
               {event.timezone}
               {event.tz_offset_minutes !== undefined ? ` (${event.tz_offset_minutes >= 0 ? "+" : ""}${event.tz_offset_minutes} min)` : ""}
@@ -114,7 +117,7 @@ function EventDetail({
           </div>
           {event.component ? (
             <div>
-              <dt className="label">Component</dt>
+              <dt className="label">{t("Component")}</dt>
               <dd className="mt-0.5 font-mono text-slate-300">{event.component}</dd>
             </div>
           ) : null}
@@ -123,7 +126,7 @@ function EventDetail({
 
       {Object.keys(event.fields).length > 0 ? (
         <div>
-          <div className="label mb-1">Parsed fields</div>
+          <div className="label mb-1">{t("Parsed fields")}</div>
           <div className="space-y-1 rounded-lg border border-ink-700/60 bg-ink-950/50 p-2.5">
             {Object.entries(event.fields).map(([k, v]) => (
               <div key={k} className="flex gap-2 font-mono text-[11px]">
@@ -136,7 +139,7 @@ function EventDetail({
       ) : null}
 
       <div>
-        <div className="label mb-1">Evidence location</div>
+        <div className="label mb-1">{t("Evidence location")}</div>
         <div className="flex items-center justify-between gap-2 rounded-lg border border-ink-700/60 bg-ink-950/50 p-2.5">
           <div className="min-w-0 break-all font-mono text-[11px] text-slate-300">
             {event.evidence.source_path}
@@ -144,18 +147,18 @@ function EventDetail({
             {event.evidence.column ? `:${event.evidence.column}` : ""}
             {event.evidence.note ? <div className="mt-1 font-sans text-[10.5px] text-slate-500">{event.evidence.note}</div> : null}
           </div>
-          <Button size="sm" variant="outline" onClick={() => onOpenEvidence(event)} title="Open the raw line in Explorer">
-            <ExternalLink className="h-3.5 w-3.5" /> Open
+          <Button size="sm" variant="outline" onClick={() => onOpenEvidence(event)} title={t("Open the raw line in Explorer")}>
+            <ExternalLink className="h-3.5 w-3.5" /> {t("Open")}
           </Button>
         </div>
       </div>
 
       <div>
         <div className="label mb-1.5 flex items-center gap-1.5">
-          <Layers className="h-3 w-3" /> Surrounding events
+          <Layers className="h-3 w-3" /> {t("Surrounding events")}
         </div>
         {loading ? (
-          <Spinner label="Loading context…" className="py-4" />
+          <Spinner label={t("Loading context…")} className="py-4" />
         ) : ctx ? (
           <div className="space-y-1">
             {ctx.before.map((ev) => (
@@ -169,7 +172,7 @@ function EventDetail({
             ))}
           </div>
         ) : (
-          <div className="text-[11.5px] text-slate-500">No context available.</div>
+          <div className="text-[11.5px] text-slate-500">{t("No context available.")}</div>
         )}
       </div>
     </div>
@@ -177,9 +180,10 @@ function EventDetail({
 }
 
 function ContextLine({ event, emphasize }: { event: DiagnosticEvent; emphasize?: boolean }) {
+  const { t } = useI18n();
   return (
     <div className={cn("flex items-start gap-2 rounded px-1.5 py-1 font-mono text-[10.5px] leading-snug", emphasize ? "text-slate-100" : "text-slate-400")}>
-      <span className="w-[128px] shrink-0 text-slate-600">{event.timestamp_utc ? formatUtc(event.timestamp_utc) : "undated"}</span>
+      <span className="w-[128px] shrink-0 text-slate-600">{event.timestamp_utc ? formatUtc(event.timestamp_utc) : t("undated")}</span>
       <span
         className={cn(
           "w-[52px] shrink-0 uppercase",
@@ -198,6 +202,7 @@ function ContextLine({ event, emphasize }: { event: DiagnosticEvent; emphasize?:
 }
 
 export default function TimelinePage({ activeBundleId, bundles, navigate }: PageProps) {
+  const { t } = useI18n();
   const bundle = bundles.find((b) => b.summary.bundle_id === activeBundleId) ?? null;
 
   const [from, setFrom] = useState("");
@@ -313,11 +318,11 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
           <EmptyState
             className="h-full"
             icon={<Clock3 className="h-5 w-5" />}
-            title="No bundle selected"
-            description="Import a bundle to build a UTC-normalized event timeline from its logs."
+            title={t("No bundle selected")}
+            description={t("Import a bundle to build a UTC-normalized event timeline from its logs.")}
             action={
               <Button variant="primary" onClick={() => navigate("import")}>
-                Import a bundle
+                {t("Import a bundle")}
               </Button>
             }
           />
@@ -331,7 +336,7 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
       {/* Filters */}
       <div className="shrink-0 border-b border-ink-700/60 bg-ink-900/40">
         <div className="flex flex-wrap items-end gap-2.5 px-4 py-2.5">
-          <Field label="From (local → UTC)" className="w-[188px]">
+          <Field label={t("From (local → UTC)")} className="w-[188px]">
             <Input
               type="datetime-local"
               className="font-mono text-[11.5px] [color-scheme:dark]"
@@ -339,7 +344,7 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               onChange={(e) => setFrom(e.target.value)}
             />
           </Field>
-          <Field label="To (local → UTC)" className="w-[188px]">
+          <Field label={t("To (local → UTC)")} className="w-[188px]">
             <Input
               type="datetime-local"
               className="font-mono text-[11.5px] [color-scheme:dark]"
@@ -347,7 +352,7 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               onChange={(e) => setTo(e.target.value)}
             />
           </Field>
-          <Field label="Source path contains" className="w-[180px]">
+          <Field label={t("Source path contains")} className="w-[180px]">
             <Input
               className="h-8 font-mono text-[11.5px]"
               placeholder="var/log"
@@ -358,7 +363,7 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               }}
             />
           </Field>
-          <Field label="Message contains" className="w-[200px]">
+          <Field label={t("Message contains")} className="w-[200px]">
             <Input
               className="h-8 font-mono text-[11.5px]"
               placeholder="timeout"
@@ -369,7 +374,7 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               }}
             />
           </Field>
-          <Field label="Max events" className="w-[92px]">
+          <Field label={t("Max events")} className="w-[92px]">
             <Input
               className="h-8 font-mono text-[11.5px]"
               inputMode="numeric"
@@ -379,16 +384,16 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
           </Field>
           <div className="flex items-center gap-2 pb-0.5">
             <Button variant="primary" loading={loading} onClick={() => activeBundleId && void runTimeline(activeBundleId)}>
-              <Filter className="h-3.5 w-3.5" /> Apply
+              <Filter className="h-3.5 w-3.5" /> {t("Apply")}
             </Button>
-            <Button variant="ghost" onClick={resetFilters} title="Reset filters">
+            <Button variant="ghost" onClick={resetFilters} title={t("Reset filters")}>
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-ink-700/40 px-4 py-2">
           <div className="flex flex-wrap items-center gap-1">
-            <span className="label mr-1">Kind</span>
+            <span className="label mr-1">{t("Kind")}</span>
             {EVENT_KINDS.map((k) => {
               const on = kinds.includes(k);
               return (
@@ -409,7 +414,7 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
             })}
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <span className="label mr-1">Severity</span>
+            <span className="label mr-1">{t("Severity")}</span>
             {SEVERITIES.map((s) => {
               const on = severities.includes(s);
               return (
@@ -429,13 +434,13 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               );
             })}
           </div>
-          {activeFilterCount > 0 ? <Badge tone="info">{activeFilterCount} filter(s) active</Badge> : null}
+          {activeFilterCount > 0 ? <Badge tone="info">{t("{count} filter(s) active", { count: activeFilterCount })}</Badge> : null}
         </div>
       </div>
 
       {error ? (
         <div className="shrink-0 p-3">
-          <Banner tone="error" title="Timeline error">
+          <Banner tone="error" title={t("Timeline error")}>
             {error}
           </Banner>
         </div>
@@ -453,7 +458,7 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               )}
               onClick={() => setTab("dated")}
             >
-              Dated <span className="ml-1 font-mono text-[11px] opacity-80">{timeline ? formatNumber(timeline.entries.length) : "—"}</span>
+              {t("Dated")} <span className="ml-1 font-mono text-[11px] opacity-80">{timeline ? formatNumber(timeline.entries.length) : "—"}</span>
             </button>
             <button
               type="button"
@@ -463,7 +468,7 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               )}
               onClick={() => setTab("undated")}
             >
-              Undated <span className="ml-1 font-mono text-[11px] opacity-80">{timeline ? formatNumber(timeline.undated.length) : "—"}</span>
+              {t("Undated")} <span className="ml-1 font-mono text-[11px] opacity-80">{timeline ? formatNumber(timeline.undated.length) : "—"}</span>
             </button>
             <button
               type="button"
@@ -473,37 +478,36 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               )}
               onClick={() => setTab("sources")}
             >
-              Sources <span className="ml-1 font-mono text-[11px] opacity-80">{timeline ? timeline.sources.length : "—"}</span>
+              {t("Sources")} <span className="ml-1 font-mono text-[11px] opacity-80">{timeline ? timeline.sources.length : "—"}</span>
             </button>
             <div className="ml-auto flex items-center gap-2 text-[11px] text-slate-500">
               {timeline ? (
                 <>
-                  <span>{formatNumber(timeline.matched_dated)} dated match(es)</span>
-                  {timeline.truncated ? <Badge tone="warning">truncated</Badge> : null}
+                  <span>{t("{count} dated match(es)", { count: formatNumber(timeline.matched_dated) })}</span>
+                  {timeline.truncated ? <Badge tone="warning">{t("truncated")}</Badge> : null}
                 </>
               ) : null}
             </div>
           </div>
 
           {loading && !timeline ? (
-            <Spinner label="Building timeline…" />
+            <Spinner label={t("Building timeline…")} />
           ) : !timeline ? (
-            <EmptyState icon={<Clock3 className="h-5 w-5" />} title="No timeline loaded" />
+            <EmptyState icon={<Clock3 className="h-5 w-5" />} title={t("No timeline loaded")} />
           ) : tab === "dated" ? (
             <div className="min-h-0 flex-1 overflow-auto">
               {timeline.undated_excluded_by_range ? (
                 <div className="p-3 pb-0">
-                  <Banner tone="info" title="Undated events excluded by the time range">
-                    Events without an explicit timezone are never treated as UTC, so they cannot match a UTC range
-                    filter. Clear the range to see them in the Undated tab.
+                  <Banner tone="info" title={t("Undated events excluded by the time range")}>
+                    {t("Events without an explicit timezone are never treated as UTC, so they cannot match a UTC range filter. Clear the range to see them in the Undated tab.")}
                   </Banner>
                 </div>
               ) : null}
               {timeline.entries.length === 0 ? (
                 <EmptyState
                   icon={<CalendarClock className="h-5 w-5" />}
-                  title="No dated events match"
-                  description="Try clearing filters or widening the UTC range. Events with unspecified timezones are listed separately under Undated."
+                  title={t("No dated events match")}
+                  description={t("Try clearing filters or widening the UTC range. Events with unspecified timezones are listed separately under Undated.")}
                 />
               ) : (
                 timeline.entries.map((ev) => (
@@ -514,16 +518,15 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
           ) : tab === "undated" ? (
             <div className="min-h-0 flex-1 overflow-auto">
               <div className="p-3 pb-0">
-                <Banner tone="warning" title="These events are NOT on the UTC axis">
-                  Their source lines carry no timezone (naive timestamps, syslog without year/zone, or an explicit
-                  unknown offset such as -00:00). DiagHarbor preserves the raw timestamp and never assumes UTC.
+                <Banner tone="warning" title={t("These events are NOT on the UTC axis")}>
+                  {t("Their source lines carry no timezone (naive timestamps, syslog without year/zone, or an explicit unknown offset such as -00:00). DiagHarbor preserves the raw timestamp and never assumes UTC.")}
                 </Banner>
               </div>
               {timeline.undated.length === 0 ? (
                 <EmptyState
                   icon={<AlertTriangle className="h-5 w-5" />}
-                  title="No undated events"
-                  description="Every parsed event in this selection carried an explicit timezone."
+                  title={t("No undated events")}
+                  description={t("Every parsed event in this selection carried an explicit timezone.")}
                 />
               ) : (
                 <div className="mt-2">
@@ -537,10 +540,10 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
             <div className="min-h-0 flex-1 overflow-auto p-3">
               <div className="grid gap-3 lg:grid-cols-2">
                 <Panel>
-                  <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">Counts by kind</div>
+                  <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">{t("Counts by kind")}</div>
                   <div className="space-y-1.5 p-3">
                     {Object.entries(timeline.counts_by_kind).length === 0 ? (
-                      <div className="text-[11.5px] text-slate-500">No dated events.</div>
+                      <div className="text-[11.5px] text-slate-500">{t("No dated events.")}</div>
                     ) : (
                       Object.entries(timeline.counts_by_kind)
                         .sort((a, b) => b[1] - a[1])
@@ -560,10 +563,10 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
                   </div>
                 </Panel>
                 <Panel>
-                  <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">Counts by severity</div>
+                  <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">{t("Counts by severity")}</div>
                   <div className="space-y-1.5 p-3">
                     {Object.entries(timeline.counts_by_severity).length === 0 ? (
-                      <div className="text-[11.5px] text-slate-500">No dated events.</div>
+                      <div className="text-[11.5px] text-slate-500">{t("No dated events.")}</div>
                     ) : (
                       Object.entries(timeline.counts_by_severity)
                         .sort((a, b) => b[1] - a[1])
@@ -586,14 +589,14 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
                 </Panel>
               </div>
               <Panel className="mt-3">
-                <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">Event sources</div>
+                <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">{t("Event sources")}</div>
                 <table className="w-full text-left text-[11.5px]">
                   <thead>
                     <tr className="border-b border-ink-700/50 text-[10.5px] uppercase tracking-wider text-slate-500">
-                      <th className="px-3 py-1.5 font-medium">Path</th>
-                      <th className="px-3 py-1.5 text-right font-medium">Dated</th>
-                      <th className="px-3 py-1.5 text-right font-medium">Undated</th>
-                      <th className="px-3 py-1.5 text-right font-medium">Errors</th>
+                      <th className="px-3 py-1.5 font-medium">{t("Path")}</th>
+                      <th className="px-3 py-1.5 text-right font-medium">{t("Dated")}</th>
+                      <th className="px-3 py-1.5 text-right font-medium">{t("Undated")}</th>
+                      <th className="px-3 py-1.5 text-right font-medium">{t("Errors")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -629,16 +632,15 @@ export default function TimelinePage({ activeBundleId, bundles, navigate }: Page
               <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-ink-700/70 bg-ink-800/60 text-slate-500">
                 <Search className="h-5 w-5" />
               </div>
-              <div className="text-[13px] font-semibold text-slate-200">Select an event</div>
+              <div className="text-[13px] font-semibold text-slate-200">{t("Select an event")}</div>
               <div className="mt-1 max-w-[260px] text-[12px] text-slate-500">
-                Inspect the original timestamp, timezone, parsed fields, evidence location and surrounding events.
+                {t("Inspect the original timestamp, timezone, parsed fields, evidence location and surrounding events.")}
               </div>
               <div className="mt-4 w-full rounded-lg border border-ink-700/60 bg-ink-950/40 p-3 text-left text-[11.5px] leading-relaxed text-slate-500">
                 <div className="mb-1 flex items-center gap-1.5 font-semibold text-slate-400">
-                  <FileText className="h-3.5 w-3.5" /> Timezone policy
+                  <FileText className="h-3.5 w-3.5" /> {t("Timezone policy")}
                 </div>
-                Only timestamps with an explicit UTC or numeric offset are converted to UTC. Naive timestamps and syslog
-                lines without a timezone stay undated with their raw text preserved.
+                {t("Only timestamps with an explicit UTC or numeric offset are converted to UTC. Naive timestamps and syslog lines without a timezone stay undated with their raw text preserved.")}
               </div>
             </div>
           )}

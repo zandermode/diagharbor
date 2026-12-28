@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { cn } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 
 /**
  * Lightweight, injection-safe code/log viewer. Every line is rendered as a
@@ -22,6 +23,7 @@ export function CodeView({
   maxLines?: number;
   wrap?: boolean;
 }) {
+  const { t } = useI18n();
   const lines = useMemo(() => {
     const all = text.split("\n");
     // Drop the trailing empty element produced by a final newline.
@@ -35,7 +37,7 @@ export function CodeView({
   if (lines.length === 0) {
     return (
       <div className={cn("code-surface p-4 text-slate-500", className)}>
-        <span className="font-sans text-[12px]">Empty file.</span>
+        <span className="font-sans text-[12px]">{t("Empty file.")}</span>
       </div>
     );
   }
@@ -73,8 +75,9 @@ export function CodeView({
       </table>
       {hidden > 0 ? (
         <div className="border-t border-ink-700/60 bg-ink-900/70 px-3 py-2 font-sans text-[11.5px] text-slate-500">
-          Rendering truncated: {hidden.toLocaleString()} additional lines are not displayed. Use the raw
-          chunk controls or search to inspect the rest.
+          {t("Rendering truncated: {count} additional lines are not displayed. Use the raw chunk controls or search to inspect the rest.", {
+            count: hidden.toLocaleString(),
+          })}
         </div>
       ) : null}
     </div>
@@ -88,6 +91,7 @@ export function DiffLineView({
   lines: Array<{ op: string; before_line?: number; after_line?: number; text: string }>;
   truncated?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="code-surface overflow-auto">
       <table className="w-full border-collapse">
@@ -117,7 +121,7 @@ export function DiffLineView({
       </table>
       {truncated ? (
         <div className="border-t border-ink-700/60 bg-ink-900/70 px-3 py-2 font-sans text-[11.5px] text-amber-300/90">
-          Line diff was truncated by the backend limit; the hashes above still show the file changed.
+          {t("Line diff was truncated by the backend limit; the hashes above still show the file changed.")}
         </div>
       ) : null}
     </div>

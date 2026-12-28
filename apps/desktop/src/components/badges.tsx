@@ -1,3 +1,4 @@
+import { useI18n } from "../lib/i18n";
 import { Badge, type BadgeTone } from "./ui";
 
 const severityTone: Record<string, BadgeTone> = {
@@ -10,7 +11,8 @@ const severityTone: Record<string, BadgeTone> = {
 };
 
 export function SeverityBadge({ severity }: { severity: string }) {
-  return <Badge tone={severityTone[severity] ?? "neutral"}>{severity}</Badge>;
+  const { t } = useI18n();
+  return <Badge tone={severityTone[severity] ?? "neutral"}>{t(severity)}</Badge>;
 }
 
 const kindTone: Record<string, BadgeTone> = {
@@ -26,7 +28,8 @@ const kindTone: Record<string, BadgeTone> = {
 };
 
 export function KindBadge({ kind }: { kind: string }) {
-  return <Badge tone={kindTone[kind] ?? "neutral"}>{kind}</Badge>;
+  const { t } = useI18n();
+  return <Badge tone={kindTone[kind] ?? "neutral"}>{t(kind)}</Badge>;
 }
 
 const changeTone: Record<string, BadgeTone> = {
@@ -38,7 +41,8 @@ const changeTone: Record<string, BadgeTone> = {
 };
 
 export function ChangeBadge({ change }: { change: string }) {
-  return <Badge tone={changeTone[change] ?? "neutral"}>{change}</Badge>;
+  const { t } = useI18n();
+  return <Badge tone={changeTone[change] ?? "neutral"}>{t(change)}</Badge>;
 }
 
 const trustTone: Record<string, BadgeTone> = {
@@ -48,18 +52,19 @@ const trustTone: Record<string, BadgeTone> = {
 };
 
 export function TrustBadge({ trust }: { trust: string }) {
+  const { t } = useI18n();
   return (
     <Badge
       tone={trustTone[trust] ?? "outline"}
       title={
         trust === "observed"
-          ? "Directly read from source evidence"
+          ? t("Directly read from source evidence")
           : trust === "inferred"
-            ? "Derived by a deterministic rule or parser — not a direct observation"
-            : "Cannot be established from the available evidence"
+            ? t("Derived by a deterministic rule or parser — not a direct observation")
+            : t("Cannot be established from the available evidence")
       }
     >
-      {trust}
+      {t(trust)}
     </Badge>
   );
 }
@@ -73,8 +78,9 @@ const parseTone: Record<string, BadgeTone> = {
 };
 
 export function ParseStatusBadge({ status }: { status?: string }) {
-  if (!status) return <Badge tone="outline">unknown</Badge>;
-  return <Badge tone={parseTone[status] ?? "neutral"}>{status}</Badge>;
+  const { t } = useI18n();
+  if (!status) return <Badge tone="outline">{t("unknown")}</Badge>;
+  return <Badge tone={parseTone[status] ?? "neutral"}>{t(status)}</Badge>;
 }
 
 export function AdapterBadge({ id }: { id: string }) {
@@ -88,15 +94,17 @@ export function AdapterBadge({ id }: { id: string }) {
 }
 
 export function AuthenticityBadge({ status }: { status: string }) {
+  const { t } = useI18n();
   return (
-    <Badge tone={status === "not_verified" ? "outline" : "warning"} title="Integrity is not authenticity">
-      {status === "not_verified" ? "origin not verified" : status}
+    <Badge tone={status === "not_verified" ? "outline" : "warning"} title={t("Integrity is not authenticity")}>
+      {status === "not_verified" ? t("origin not verified") : t(status)}
     </Badge>
   );
 }
 
 export function CheckStatusBadge({ status }: { status: string }) {
+  const { t } = useI18n();
   const tone: BadgeTone =
     status === "ok" ? "success" : status === "mismatch" || status === "unreadable" ? "danger" : "warning";
-  return <Badge tone={tone}>{status}</Badge>;
+  return <Badge tone={tone}>{t(status)}</Badge>;
 }

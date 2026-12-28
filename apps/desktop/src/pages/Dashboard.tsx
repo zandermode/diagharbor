@@ -16,6 +16,7 @@ import {
 import type { PageProps } from "../App";
 import { checkBundleUpdates, deleteBundle, errorMessage, getDashboard, importBundle, listAdapters } from "../lib/api";
 import { basename, formatBytes, formatDateTime, formatNumber, timeAgo } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import type { AdapterDto, DashboardStats, SourceCheck } from "../types";
 import { AdapterBadge, AuthenticityBadge, ParseStatusBadge } from "../components/badges";
 import { Badge, Banner, Button, EmptyState, Panel, PanelHeader, Spinner, StatTile } from "../components/ui";
@@ -27,6 +28,7 @@ function newImportJobId(): string {
 }
 
 export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, refreshBundles, navigate }: PageProps) {
+  const { t } = useI18n();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [adapters, setAdapters] = useState<AdapterDto[]>([]);
   const [sourceChecks, setSourceChecks] = useState<SourceCheck[]>([]);
@@ -75,7 +77,10 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
 
   const handleDelete = async (bundleId: string, title: string) => {
     const ok = window.confirm(
-      `Remove "${title}" from the DiagHarbor library?\n\nOnly the database record is removed. The original bundle file on disk is never modified or deleted.`,
+      t(
+        'Remove "{title}" from the DiagHarbor library?\n\nOnly the database record is removed. The original bundle file on disk is never modified or deleted.',
+        { title },
+      ),
     );
     if (!ok) return;
     setBusyId(bundleId);
@@ -91,34 +96,35 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
     }
   };
 
-  if (loading && !stats) return <Spinner label="Loading workspace overview…" />;
+  if (loading && !stats) return <Spinner label={t("Loading workspace overview…")} />;
 
   return (
     <div className="h-full overflow-y-auto p-5">
       <div className="mx-auto max-w-[1400px] space-y-4">
-        {error ? <Banner tone="error" title="Dashboard error">{error}</Banner> : null}
+        {error ? <Banner tone="error" title={t("Dashboard error")}>{error}</Banner> : null}
 
         {/* Hero */}
         <div className="panel grid-bg relative overflow-hidden p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="label text-harbor/80">Universal Support Bundle Workbench</div>
+              <div className="label text-harbor/80">{t("Universal Support Bundle Workbench")}</div>
               <h2 className="mt-1.5 text-[22px] font-bold tracking-tight text-slate-50">
-                Every Diagnostic. One Workbench.
+                {t("Every Diagnostic. One Workbench.")}
               </h2>
               <p className="mt-1.5 max-w-2xl text-[12.5px] text-slate-400">
-                Import ZIP, 7z, TAR, TAR.GZ, TAR.XZ or directory bundles; detect the source format; browse, search,
-                correlate, compare, verify and redact evidence — all locally.
+                {t(
+                  "Import ZIP, 7z, TAR, TAR.GZ, TAR.XZ or directory bundles; detect the source format; browse, search, correlate, compare, verify and redact evidence — all locally.",
+                )}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="primary" onClick={() => navigate("import")}>
-                <PackagePlus className="h-4 w-4" /> Import bundle
+                <PackagePlus className="h-4 w-4" /> {t("Import bundle")}
               </Button>
               <Button variant="outline" onClick={() => navigate("explorer")} disabled={!activeBundleId}>
-                <FolderTree className="h-4 w-4" /> Open Explorer
+                <FolderTree className="h-4 w-4" /> {t("Open Explorer")}
               </Button>
-              <Button variant="ghost" size="icon" title="Refresh" onClick={() => void load()}>
+              <Button variant="ghost" size="icon" title={t("Refresh")} onClick={() => void load()}>
                 <RefreshCw className="h-4 w-4" />
               </Button>
             </div>
@@ -133,8 +139,8 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
           return (
             <Panel>
               <PanelHeader
-                title="Source changes detected"
-                subtitle="Recorded size / modification time no longer matches the file on disk"
+                title={t("Source changes detected")}
+                subtitle={t("Recorded size / modification time no longer matches the file on disk")}
                 icon={<AlertTriangle className="h-4 w-4 text-amber-300" />}
               />
               <div className="divide-y divide-ink-700/40">
@@ -145,7 +151,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                       <div className="mt-0.5 truncate font-mono text-[11px] text-slate-500" title={c.source_path}>
                         {c.source_path}
                       </div>
-                      <div className="mt-0.5 text-[11.5px] text-amber-300/90">{c.detail ?? "source changed"}</div>
+                      <div className="mt-0.5 text-[11.5px] text-amber-300/90">{c.detail ?? t("source changed")}</div>
                     </div>
                     <Button
                       size="sm"
@@ -153,7 +159,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                       loading={reimportingId === c.bundle_id}
                       onClick={() => void handleReimport(c)}
                     >
-                      <RefreshCw className="h-3.5 w-3.5" /> Re-import
+                      <RefreshCw className="h-3.5 w-3.5" /> {t("Re-import")}
                     </Button>
                   </div>
                 ))}
@@ -165,17 +171,19 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                         {c.source_path}
                       </div>
                       <div className="mt-0.5 text-[11.5px] text-rose-300/90">
-                        {c.detail ?? "source file is missing"} — stored analysis is unchanged; remove it from the library if no longer needed.
+                        {t("{detail} — stored analysis is unchanged; remove it from the library if no longer needed.", {
+                          detail: c.detail ?? t("source file is missing"),
+                        })}
                       </div>
                     </div>
-                    <Badge tone="danger">source missing</Badge>
+                    <Badge tone="danger">{t("source missing")}</Badge>
                   </div>
                 ))}
               </div>
               <div className="border-t border-ink-700/50 px-4 py-2.5 text-[11px] leading-relaxed text-slate-500">
-                Re-import replaces the library record for the same source path with a fresh analysis; the original file
-                is only read. Change detection compares file size and modification time — a same-size edit that preserves
-                the modification time is not detected.
+                {t(
+                  "Re-import replaces the library record for the same source path with a fresh analysis; the original file is only read. Change detection compares file size and modification time — a same-size edit that preserves the modification time is not detected.",
+                )}
               </div>
             </Panel>
           );
@@ -184,42 +192,48 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
         {/* Stats */}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <StatTile
-            label="Imported bundles"
+            label={t("Imported bundles")}
             value={formatNumber(stats?.bundle_count ?? 0)}
-            hint={stats?.latest_import_at ? `Latest ${timeAgo(stats.latest_import_at)}` : "No imports yet"}
+            hint={
+              stats?.latest_import_at
+                ? t("Latest {time}", { time: timeAgo(stats.latest_import_at) })
+                : t("No imports yet")
+            }
             icon={<FileStack className="h-4 w-4" />}
             tone="info"
           />
           <StatTile
-            label="Events indexed"
+            label={t("Events indexed")}
             value={formatNumber(stats?.total_events ?? 0)}
-            hint={`${formatNumber(stats?.total_warnings ?? 0)} warnings`}
+            hint={t("{count} warnings", { count: formatNumber(stats?.total_warnings ?? 0) })}
             icon={<Activity className="h-4 w-4" />}
           />
           <StatTile
-            label="Error events"
+            label={t("Error events")}
             value={formatNumber(stats?.total_errors ?? 0)}
-            hint="Error + critical severity"
+            hint={t("Error + critical severity")}
             icon={<AlertTriangle className="h-4 w-4" />}
             tone={(stats?.total_errors ?? 0) > 0 ? "warning" : "success"}
           />
           <StatTile
-            label="Findings"
+            label={t("Findings")}
             value={formatNumber(stats?.total_findings ?? 0)}
-            hint={`${formatNumber(stats?.total_critical_findings ?? 0)} critical · all Inferred`}
+            hint={t("{count} critical · all Inferred", {
+              count: formatNumber(stats?.total_critical_findings ?? 0),
+            })}
             icon={<ShieldAlert className="h-4 w-4" />}
             tone={(stats?.total_critical_findings ?? 0) > 0 ? "danger" : "neutral"}
           />
           <StatTile
-            label="Files / raw evidence"
+            label={t("Files / raw evidence")}
             value={formatNumber(stats?.total_files ?? 0)}
             hint={formatBytes(stats?.total_size_bytes ?? 0)}
             icon={<FolderTree className="h-4 w-4" />}
           />
           <StatTile
-            label="Reports"
+            label={t("Reports")}
             value={formatNumber(stats?.report_count ?? 0)}
-            hint={`Local DB ${formatBytes(stats?.storage_bytes ?? 0)}`}
+            hint={t("Local DB {size}", { size: formatBytes(stats?.storage_bytes ?? 0) })}
             icon={<Database className="h-4 w-4" />}
             tone="purple"
           />
@@ -229,23 +243,25 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
           {/* Recent bundles */}
           <Panel className="min-w-0">
             <PanelHeader
-              title="Imported bundles"
-              subtitle="Stored locally in SQLite. Originals are never modified."
+              title={t("Imported bundles")}
+              subtitle={t("Stored locally in SQLite. Originals are never modified.")}
               icon={<FileStack className="h-4 w-4" />}
               actions={
                 <Button size="sm" variant="outline" onClick={() => navigate("import")}>
-                  <PackagePlus className="h-3.5 w-3.5" /> Import
+                  <PackagePlus className="h-3.5 w-3.5" /> {t("Import")}
                 </Button>
               }
             />
             {bundles.length === 0 ? (
               <EmptyState
                 icon={<PackagePlus className="h-5 w-5" />}
-                title="No bundles imported yet"
-                description="Import an sosreport, SUSE supportconfig, Replicated Troubleshoot bundle, DevDiag capsule, ReproPack or any generic archive to start exploring evidence."
+                title={t("No bundles imported yet")}
+                description={t(
+                  "Import an sosreport, SUSE supportconfig, Replicated Troubleshoot bundle, DevDiag capsule, ReproPack or any generic archive to start exploring evidence.",
+                )}
                 action={
                   <Button variant="primary" onClick={() => navigate("import")}>
-                    Import your first bundle <ArrowRight className="h-3.5 w-3.5" />
+                    {t("Import your first bundle")} <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 }
               />
@@ -254,14 +270,14 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                 <table className="w-full text-left text-[12px]">
                   <thead>
                     <tr className="border-b border-ink-700/60 text-[10.5px] uppercase tracking-wider text-slate-500">
-                      <th className="px-4 py-2 font-medium">Bundle</th>
-                      <th className="px-3 py-2 font-medium">Adapter</th>
-                      <th className="px-3 py-2 font-medium">Status</th>
-                      <th className="px-3 py-2 text-right font-medium">Events</th>
-                      <th className="px-3 py-2 text-right font-medium">Findings</th>
-                      <th className="px-3 py-2 text-right font-medium">Files</th>
-                      <th className="px-3 py-2 font-medium">Imported</th>
-                      <th className="px-4 py-2 text-right font-medium">Actions</th>
+                      <th className="px-4 py-2 font-medium">{t("Bundle")}</th>
+                      <th className="px-3 py-2 font-medium">{t("Adapter")}</th>
+                      <th className="px-3 py-2 font-medium">{t("Status")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("Events")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("Findings")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("Files")}</th>
+                      <th className="px-3 py-2 font-medium">{t("Imported")}</th>
+                      <th className="px-4 py-2 text-right font-medium">{t("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -288,7 +304,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                               <span className="truncate" title={b.source_path}>{basename(b.source_path)}</span>
                               <span>·</span>
                               <span className="uppercase">{s.format}</span>
-                              {active ? <Badge tone="info" className="!py-0">active</Badge> : null}
+                              {active ? <Badge tone="info" className="!py-0">{t("active")}</Badge> : null}
                             </div>
                           </td>
                           <td className="px-3 py-2.5">
@@ -306,13 +322,17 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                           <td className="px-3 py-2.5 text-right font-mono text-slate-300">
                             {formatNumber(s.event_count)}
                             {s.error_count > 0 ? (
-                              <div className="text-[10.5px] text-rose-300/90">{s.error_count} errors</div>
+                              <div className="text-[10.5px] text-rose-300/90">
+                                {t("{count} errors", { count: s.error_count })}
+                              </div>
                             ) : null}
                           </td>
                           <td className="px-3 py-2.5 text-right font-mono text-slate-300">
                             {formatNumber(s.finding_count)}
                             {s.critical_finding_count > 0 ? (
-                              <div className="text-[10.5px] text-rose-300/90">{s.critical_finding_count} critical</div>
+                              <div className="text-[10.5px] text-rose-300/90">
+                                {t("{count} critical", { count: s.critical_finding_count })}
+                              </div>
                             ) : null}
                           </td>
                           <td className="px-3 py-2.5 text-right font-mono text-slate-300">
@@ -327,7 +347,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                title="Open in Explorer"
+                                title={t("Open in Explorer")}
                                 onClick={() => navigate("explorer", { bundleId: s.bundle_id })}
                               >
                                 <FolderTree className="h-3.5 w-3.5" />
@@ -335,7 +355,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                title="Open timeline"
+                                title={t("Open timeline")}
                                 onClick={() => navigate("timeline", { bundleId: s.bundle_id })}
                               >
                                 <Activity className="h-3.5 w-3.5" />
@@ -343,7 +363,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                title="Compare with another bundle"
+                                title={t("Compare with another bundle")}
                                 onClick={() => navigate("compare", { bundleId: s.bundle_id })}
                               >
                                 <GitCompareArrows className="h-3.5 w-3.5" />
@@ -351,7 +371,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                title="Remove from library (original file is not touched)"
+                                title={t("Remove from library (original file is not touched)")}
                                 loading={busyId === s.bundle_id}
                                 onClick={() => void handleDelete(s.bundle_id, s.title)}
                               >
@@ -372,8 +392,8 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
           <div className="space-y-4">
             <Panel>
               <PanelHeader
-                title="Adapter registry"
-                subtitle="Specific adapters first; generic archive is the fallback"
+                title={t("Adapter registry")}
+                subtitle={t("Specific adapters first; generic archive is the fallback")}
                 icon={<ShieldCheck className="h-4 w-4" />}
               />
               <div className="divide-y divide-ink-700/40">
@@ -395,23 +415,30 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
             </Panel>
 
             <Panel>
-              <PanelHeader title="Epistemic contract" subtitle="How DiagHarbor labels knowledge" icon={<ShieldCheck className="h-4 w-4" />} />
+              <PanelHeader
+                title={t("Epistemic contract")}
+                subtitle={t("How DiagHarbor labels knowledge")}
+                icon={<ShieldCheck className="h-4 w-4" />}
+              />
               <div className="space-y-2.5 px-4 py-3.5 text-[12px] text-slate-400">
                 <div className="flex items-start gap-2">
-                  <Badge tone="success">observed</Badge>
-                  <span>Read directly from bundle content; provenance points to path and line.</span>
+                  <Badge tone="success">{t("observed")}</Badge>
+                  <span>{t("Read directly from bundle content; provenance points to path and line.")}</span>
                 </div>
                 <div className="flex items-start gap-2">
-                  <Badge tone="info">inferred</Badge>
-                  <span>Derived by deterministic parsers or rules. Findings are always Inferred, never proven root cause.</span>
+                  <Badge tone="info">{t("inferred")}</Badge>
+                  <span>
+                    {t("Derived by deterministic parsers or rules. Findings are always Inferred, never proven root cause.")}
+                  </span>
                 </div>
                 <div className="flex items-start gap-2">
-                  <Badge tone="outline">unknown</Badge>
-                  <span>Not established by evidence. Unknown fields are never coerced into known values.</span>
+                  <Badge tone="outline">{t("unknown")}</Badge>
+                  <span>{t("Not established by evidence. Unknown fields are never coerced into known values.")}</span>
                 </div>
                 <div className="mt-3 rounded-lg border border-ink-700/60 bg-ink-900/60 px-3 py-2 text-[11.5px] text-slate-500">
-                  SHA-256 integrity verification shows internal consistency only — it never authenticates the bundle
-                  origin. Nothing is uploaded to any server.
+                  {t(
+                    "SHA-256 integrity verification shows internal consistency only — it never authenticates the bundle origin. Nothing is uploaded to any server.",
+                  )}
                 </div>
               </div>
             </Panel>

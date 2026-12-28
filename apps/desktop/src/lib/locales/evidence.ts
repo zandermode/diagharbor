@@ -1,0 +1,127 @@
+﻿/** Chinese strings for the evidence page. Keyed by the English source string. */
+export const evidenceZh: Record<string, string> = {
+  // Empty state and validation
+  "No bundle selected": "未选择诊断包",
+  "Import a bundle to generate a SHA-256 manifest, verify it, and check optional Ed25519 detached signatures.":
+    "导入诊断包以生成 SHA-256 清单、校验诊断包，并检查可选的 Ed25519 分离签名。",
+  "Import a bundle": "导入诊断包",
+  "Save SHA-256 manifest": "保存 SHA-256 清单",
+  "Choose or enter a manifest path first.": "请先选择或输入清单文件路径。",
+  "Save new Ed25519 signing key": "保存新的 Ed25519 签名密钥",
+  "Choose a manifest file and a signing key file first.": "请先选择清单文件和签名密钥文件。",
+  "Enter or browse a public key before pinning it.": "固定公钥前，请先输入或浏览选择公钥。",
+  "Manifest generation failed": "清单生成失败",
+  "Action failed": "操作失败",
+
+  // SHA-256 manifest panel
+  "SHA-256 manifest": "SHA-256 清单",
+  "{title} · {count} files": "{title} · {count} 个文件",
+  "Preview manifest": "预览清单",
+  "Save manifest…": "保存清单…",
+  "A manifest records the size and SHA-256 of every regular file plus bundle metadata. It is written as pretty JSON with a trailing newline; that exact byte sequence is what a detached signature covers. Existing files are never overwritten.":
+    "清单记录每个常规文件的大小和 SHA-256 以及诊断包元数据。它以格式化 JSON 写入，并在末尾带换行符；分离签名覆盖的正是这一精确字节序列。已有文件绝不会被覆盖。",
+  "Manifest written": "清单已写入",
+  "— you can now verify the bundle against it below.": "—— 现在可以在下方用它验证诊断包。",
+  "Hashing bundle entries…": "正在计算诊断包条目的哈希…",
+  "schema {version}": "模式版本 {version}",
+  "generated {date}": "生成时间 {date}",
+  "{count} files": "{count} 个文件",
+  "A manifest alone does not authenticate the origin": "仅有清单并不能验证来源真实性",
+  Path: "路径",
+  Size: "大小",
+  "Preview the manifest to inspect hashes before saving it.": "保存前可先预览清单以查看哈希。",
+
+  // Verify panel
+  "Verify bundle": "验证诊断包",
+  "Integrity is not authenticity; signatures are checked separately": "完整性不等于真实性；签名会单独检查",
+  "Manifest file": "清单文件",
+  "Browse…": "浏览…",
+  "Detached signature (optional)": "分离签名（可选）",
+  "Ed25519 signature JSON, e.g. manifest.json.sig.json": "Ed25519 签名 JSON，例如 manifest.json.sig.json",
+  "Expected public key (optional)": "预期公钥（可选）",
+  "Hex public key or path to a JSON key/signature file. Required for signed_trusted: when left empty, a key you pinned below is used; otherwise a valid signature is self-asserted and stays not_verified.":
+    "十六进制公钥，或 JSON 密钥/签名文件的路径。要得到 signed_trusted 必须提供：留空时会使用你在下方固定的公钥；否则即使签名有效也属于自我声明，结果仍为 not_verified。",
+  Verify: "验证",
+  "Keys are local files (create one below or with": "密钥是本地文件（可在下方生成，或使用",
+  "), not a PKI.": "生成），并非 PKI。",
+
+  // Sign panel
+  "Sign manifest": "签署清单",
+  "Detached Ed25519 signature over the exact manifest file bytes": "针对清单文件精确字节的 Ed25519 分离签名",
+  "A manifest already written to disk (signing covers its exact bytes)": "已写入磁盘的清单（签名覆盖其精确字节）",
+  "Signing key file": "签名密钥文件",
+  "Private key JSON created by keygen (unencrypted or passphrase-protected)": "由 keygen 创建的私钥 JSON（未加密或受口令保护）",
+  "Key passphrase (only for encrypted keys)": "密钥口令（仅用于已加密的密钥）",
+  "Leave empty for an unencrypted key file": "未加密的密钥文件请留空",
+  "Signature output (optional)": "签名输出（可选）",
+  "Defaults to <manifest>.sig.json. Existing files are never overwritten.": "默认保存为 <manifest>.sig.json。已有文件绝不会被覆盖。",
+  "Save detached signature": "保存分离签名",
+  "Choose…": "选择…",
+  "The passphrase stays in this window and is sent only to the local backend.": "口令仅保留在此窗口中，并且只会发送到本地后端。",
+  "Signature written": "签名已写入",
+  "key id": "密钥 ID",
+  "public key": "公钥",
+
+  // Signing key panel
+  "Signing key": "签名密钥",
+  "Generate a local Ed25519 keypair": "生成本地 Ed25519 密钥对",
+  "Optionally set a passphrase to encrypt the private key with Argon2id + AES-256-GCM. Leave it empty to store the private key unencrypted. The key file is never overwritten and the public key is not encrypted.":
+    "可选择设置口令，使用 Argon2id + AES-256-GCM 加密私钥。留空则以未加密方式保存私钥。密钥文件绝不会被覆盖，公钥也不会加密。",
+  "Passphrase for the new key (optional)": "新密钥的口令（可选）",
+  "Leave empty to store the key unencrypted": "留空则以未加密方式保存密钥",
+  "Generate key…": "生成密钥…",
+  "Key generated ({state})": "密钥已生成（{state}）",
+  encrypted: "已加密",
+  unencrypted: "未加密",
+  "Local keys are not a PKI or identity certificate. Share the public key out of band; a signature is only reported as":
+    "本地密钥并非 PKI 或身份证书。请通过带外方式分享公钥；只有当签名能用预期密钥验证通过时，才会被报告为",
+  "when it verifies against the expected key.": "（即已用预期密钥验证通过）。",
+
+  // Pinned public keys panel
+  "Pinned public keys": "已固定公钥",
+  "Local pin list used when no expected key is supplied": "未提供预期公钥时使用的本地固定列表",
+  "Pin a public key you received out of band. During verification without an explicit expected key, a signature from a pinned key is checked against it. This is a local trust-on-first-use list, not a PKI.":
+    "固定你通过带外方式收到的公钥。在未明确提供预期公钥的验证过程中，来自已固定密钥的签名会与该公钥进行核对。这是本地“首次使用即信任”列表，并非 PKI。",
+  "Public key to pin": "要固定的公钥",
+  "Uses the public key currently entered in the Verify panel": "使用当前在“验证”面板中输入的公钥",
+  "64-character hex public key": "64 个字符的十六进制公钥",
+  "Label (optional)": "标签（可选）",
+  "e.g. Release signing key": "例如：发布签名密钥",
+  Pin: "固定",
+  "No public keys are pinned yet.": "尚未固定任何公钥。",
+  Use: "使用",
+
+  // Verification report
+  "Recomputing hashes and checking the manifest…": "正在重新计算哈希并检查清单…",
+  "Verification report": "验证报告",
+  "Verified {date} · manifest schema {state}": "验证时间 {date} · 清单模式{state}",
+  valid: "有效",
+  invalid: "无效",
+  "integrity {state}": "完整性：{state}",
+  verified: "已验证",
+  failed: "失败",
+  "Manifest schema errors": "清单模式错误",
+  "Signature check": "签名检查",
+  "expected key matched": "与预期密钥匹配",
+  "expected key mismatch": "与预期密钥不匹配",
+  "No expected public key was supplied; the embedded key is self-asserted": "未提供预期公钥；内嵌公钥属于自我声明",
+  "no expected key supplied": "未提供预期密钥",
+  "manifest digest {state}": "清单摘要：{state}",
+  matches: "一致",
+  differs: "不一致",
+  "embedded key: {key}": "内嵌公钥：{key}",
+  "No signature was supplied. Only file hashes and bundle fields were checked; the origin is not authenticated.":
+    "未提供签名。仅检查了文件哈希和诊断包字段；来源真实性未经验证。",
+  Notes: "说明",
+  "Files · {ok}/{total} ok": "文件 · {ok}/{total} 正常",
+  " · {mismatched} mismatched, {missing} missing, {unexpected} unexpected, {unreadable} unreadable":
+    " · {mismatched} 不一致，{missing} 缺失，{unexpected} 多余，{unreadable} 不可读",
+  Status: "状态",
+  Detail: "详情",
+  "Bundle fields · {ok}/{total} ok": "诊断包字段 · {ok}/{total} 正常",
+  "No bundle field checks were recorded.": "未记录任何诊断包字段检查。",
+  Field: "字段",
+  Expected: "预期值",
+  Actual: "实际值",
+  "{count} unexpected entry/entries in bundle": "诊断包中有 {count} 个意外条目",
+};

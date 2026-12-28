@@ -32,6 +32,7 @@ import {
   searchPaths,
 } from "../lib/api";
 import { basename, cn, formatBytes, formatDateTime, formatNumber, formatUtc, shortenHash, titleCase } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import type {
   ExplorerEntry,
   FileChunk,
@@ -192,6 +193,7 @@ function TreeRow({
   selectedPath: string | null;
   onSelect: (path: string) => void;
 }) {
+  const { t } = useI18n();
   if (node.kind === "directory") {
     const open = expanded.has(node.path);
     return (
@@ -256,7 +258,7 @@ function TreeRow({
       />
       <span className="truncate">{node.name}</span>
       {node.entry?.is_nested_archive ? (
-        <span title="Nested archive — not extracted" className="shrink-0 font-mono text-[9.5px] text-violet-300/80">
+        <span title={t("Nested archive — not extracted")} className="shrink-0 font-mono text-[9.5px] text-violet-300/80">
           ARC
         </span>
       ) : null}
@@ -272,6 +274,7 @@ function TreeRow({
 // ---------------------------------------------------------------------------
 
 export default function Explorer({ activeBundleId, bundles, explorerTarget, navigate }: PageProps) {
+  const { t } = useI18n();
   const bundle = bundles.find((b) => b.summary.bundle_id === activeBundleId) ?? null;
 
   // Entries / tree
@@ -514,7 +517,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
     if (!activeBundleId) return;
     const q = query.trim();
     if (!q) {
-      setSearchError("Enter a search query.");
+      setSearchError(t("Enter a search query."));
       return;
     }
     setSearching(true);
@@ -567,11 +570,11 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
           <EmptyState
             className="h-full"
             icon={<FolderTree className="h-5 w-5" />}
-            title="No bundle selected"
-            description="Import a support bundle to explore its files, logs and metadata. Nothing is loaded until you choose a bundle."
+            title={t("No bundle selected")}
+            description={t("Import a support bundle to explore its files, logs and metadata. Nothing is loaded until you choose a bundle.")}
             action={
               <Button variant="primary" onClick={() => navigate("import")}>
-                Import a bundle
+                {t("Import a bundle")}
               </Button>
             }
           />
@@ -595,7 +598,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
           <button
             type="button"
             className="focus-ring flex h-10 items-center justify-center text-slate-400 hover:text-harbor"
-            title="Show file tree"
+            title={t("Show file tree")}
             onClick={() => setCollapsed(false)}
           >
             <ChevronRight className="h-4 w-4" />
@@ -605,7 +608,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
             <div className="flex items-center justify-between gap-2 border-b border-ink-700/60 px-3 py-2.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-200">
-                  <FolderTree className="h-3.5 w-3.5 text-harbor" /> Files
+                  <FolderTree className="h-3.5 w-3.5 text-harbor" /> {t("Files")}
                   <span className="font-mono text-[11px] font-normal text-slate-500">({formatNumber(entries.length)})</span>
                 </div>
                 <div className="truncate text-[10.5px] text-slate-500" title={bundle.summary.title}>
@@ -615,7 +618,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
               <button
                 type="button"
                 className="focus-ring rounded-md p-1 text-slate-500 hover:bg-ink-800 hover:text-slate-200"
-                title="Collapse tree"
+                title={t("Collapse tree")}
                 onClick={() => setCollapsed(true)}
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -626,7 +629,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                 <Input
                   className="h-7 pl-7 text-[12px]"
-                  placeholder="Filter paths…"
+                  placeholder={t("Filter paths…")}
                   value={treeFilter}
                   onChange={(e) => setTreeFilter(e.target.value)}
                 />
@@ -635,9 +638,9 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 className="h-7 text-[11.5px]"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                aria-label="Filter by category"
+                aria-label={t("Filter by category")}
               >
-                <option value="all">All categories</option>
+                <option value="all">{t("All categories")}</option>
                 {categories.map((c) => (
                   <option key={c} value={c}>
                     {titleCase(c)}
@@ -645,17 +648,17 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 ))}
               </Select>
               <div className="flex items-center gap-1.5">
-                <Badge tone="outline">{formatNumber(entries.filter((e) => e.kind === "file").length)} files</Badge>
+                <Badge tone="outline">{t("{count} files", { count: formatNumber(entries.filter((e) => e.kind === "file").length) })}</Badge>
                 <Badge tone="outline">{formatBytes(bundle.summary.total_uncompressed_bytes)}</Badge>
                 <AdapterBadge id={bundle.summary.adapter_id} />
               </div>
             </div>
             <div className="min-h-0 flex-1 overflow-auto py-1.5 pr-1">
               {loadingEntries ? (
-                <Spinner label="Listing entries…" />
+                <Spinner label={t("Listing entries…")} />
               ) : visibleTree.length === 0 ? (
                 <div className="px-4 py-6 text-center text-[12px] text-slate-500">
-                  {entries.length === 0 ? "This bundle has no entries." : "No paths match the filter."}
+                  {entries.length === 0 ? t("This bundle has no entries.") : t("No paths match the filter.")}
                 </div>
               ) : (
                 visibleTree.map((node) => (
@@ -672,7 +675,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
               )}
             </div>
             <div className="border-t border-ink-700/60 px-3 py-2 text-[10.5px] leading-relaxed text-slate-500">
-              Entries are read on demand from the archive. Nothing is extracted or executed.
+              {t("Entries are read on demand from the archive. Nothing is extracted or executed.")}
             </div>
           </>
         )}
@@ -692,7 +695,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 )}
                 onClick={() => setSearchMode("content")}
               >
-                Content &amp; logs
+                {t("Content & logs")}
               </button>
               <button
                 type="button"
@@ -702,14 +705,14 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 )}
                 onClick={() => setSearchMode("path")}
               >
-                Paths
+                {t("Paths")}
               </button>
             </div>
             <div className="relative min-w-[220px] flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <Input
                 className="h-8 pl-8 font-mono text-[12px]"
-                placeholder={searchMode === "content" ? "Search text across readable files…" : "Search entry paths…"}
+                placeholder={searchMode === "content" ? t("Search text across readable files…") : t("Search entry paths…")}
                 value={query}
                 spellCheck={false}
                 onChange={(e) => setQuery(e.target.value)}
@@ -719,10 +722,10 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
               />
             </div>
             <Button variant="primary" size="sm" className="h-8" loading={searching} onClick={() => void runSearch()}>
-              Search
+              {t("Search")}
             </Button>
             {(searchResult || pathResults || searchError) && (
-              <Button variant="ghost" size="sm" className="h-8" onClick={clearSearch} title="Clear results">
+              <Button variant="ghost" size="sm" className="h-8" onClick={clearSearch} title={t("Clear results")}>
                 <X className="h-3.5 w-3.5" />
               </Button>
             )}
@@ -735,7 +738,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 checked={caseSensitive}
                 onChange={(e) => setCaseSensitive(e.target.checked)}
               />
-              Case sensitive
+              {t("Case sensitive")}
             </label>
             {searchMode === "content" ? (
               <>
@@ -746,20 +749,20 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                     checked={regex}
                     onChange={(e) => setRegex(e.target.checked)}
                   />
-                  Regex
+                  {t("Regex")}
                 </label>
                 <label className="flex items-center gap-1.5">
-                  Context
+                  {t("Context")}
                   <Input
                     className="h-6 w-12 px-1.5 text-center font-mono text-[11px]"
                     value={contextLines}
                     inputMode="numeric"
                     onChange={(e) => setContextLines(e.target.value.replace(/[^0-9]/g, ""))}
                   />
-                  lines
+                  {t("lines")}
                 </label>
                 <label className="flex items-center gap-1.5">
-                  Ext
+                  {t("Ext")}
                   <Input
                     className="h-6 w-24 px-1.5 font-mono text-[11px]"
                     placeholder="log,conf"
@@ -768,7 +771,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                   />
                 </label>
                 <label className="flex items-center gap-1.5">
-                  Path contains
+                  {t("Path contains")}
                   <Input
                     className="h-6 w-32 px-1.5 font-mono text-[11px]"
                     placeholder="var/log"
@@ -789,16 +792,16 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
               <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-slate-400">
                 {searchResult ? (
                   <>
-                    <span className="font-semibold text-slate-200">{searchResult.hits.length} hit(s)</span>
-                    <span>for “{searchResult.query}”</span>
-                    <span>· {formatNumber(searchResult.files_scanned)} files scanned</span>
-                    {searchResult.files_skipped_binary > 0 ? <span>· {searchResult.files_skipped_binary} binary skipped</span> : null}
-                    {searchResult.truncated ? <Badge tone="warning">truncated</Badge> : null}
+                    <span className="font-semibold text-slate-200">{t("{count} hit(s)", { count: searchResult.hits.length })}</span>
+                    <span>{t("for “{query}”", { query: searchResult.query })}</span>
+                    <span>{t("· {count} files scanned", { count: formatNumber(searchResult.files_scanned) })}</span>
+                    {searchResult.files_skipped_binary > 0 ? <span>{t("· {count} binary skipped", { count: searchResult.files_skipped_binary })}</span> : null}
+                    {searchResult.truncated ? <Badge tone="warning">{t("truncated")}</Badge> : null}
                   </>
                 ) : (
                   <>
-                    <span className="font-semibold text-slate-200">{pathResults?.length ?? 0} path(s)</span>
-                    <span>matching “{query}”</span>
+                    <span className="font-semibold text-slate-200">{t("{count} path(s)", { count: pathResults?.length ?? 0 })}</span>
+                    <span>{t("matching “{query}”", { query })}</span>
                   </>
                 )}
               </div>
@@ -806,14 +809,14 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 type="button"
                 className="focus-ring rounded p-1 text-slate-500 hover:bg-ink-800 hover:text-slate-200"
                 onClick={() => setResultsOpen(false)}
-                title="Hide results"
+                title={t("Hide results")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
             {searchResult ? (
               searchResult.hits.length === 0 ? (
-                <div className="px-4 py-6 text-center text-[12px] text-slate-500">No matches found.</div>
+                <div className="px-4 py-6 text-center text-[12px] text-slate-500">{t("No matches found.")}</div>
               ) : (
                 <div className="divide-y divide-ink-800/70">
                   {searchResult.hits.map((hit, i) => (
@@ -887,19 +890,19 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 )}
                 onClick={() => switchTab("raw")}
               >
-                Raw
+                {t("Raw")}
               </button>
               <button
                 type="button"
                 disabled={!selectedFormat}
-                title={selectedFormat ? `Pretty-print as ${selectedFormat.toUpperCase()}` : "Formatted view is available for JSON, YAML and TOML files"}
+                title={selectedFormat ? t("Pretty-print as {format}", { format: selectedFormat.toUpperCase() }) : t("Formatted view is available for JSON, YAML and TOML files")}
                 className={cn(
                   "flex items-center gap-1 px-2.5 py-1 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
                   viewTab === "formatted" ? "bg-harbor/15 text-sky-200" : "text-slate-400 hover:bg-ink-800",
                 )}
                 onClick={() => switchTab("formatted")}
               >
-                <Braces className="h-3 w-3" /> Formatted
+                <Braces className="h-3 w-3" /> {t("Formatted")}
               </button>
             </div>
             {viewTab === "raw" && chunk && !chunk.is_binary ? (
@@ -910,9 +913,9 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                   className="h-7"
                   disabled={historyDepth === 0 || loadingChunk}
                   onClick={prevChunk}
-                  title="Previous chunk"
+                  title={t("Previous chunk")}
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                  <ChevronLeft className="h-3.5 w-3.5" /> {t("Prev")}
                 </Button>
                 <Button
                   size="sm"
@@ -920,15 +923,15 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                   className="h-7"
                   disabled={chunk.eof || loadingChunk}
                   onClick={nextChunk}
-                  title="Next chunk"
+                  title={t("Next chunk")}
                 >
-                  Next <ChevronRightIcon className="h-3.5 w-3.5" />
+                  {t("Next chunk")} <ChevronRightIcon className="h-3.5 w-3.5" />
                 </Button>
               </div>
             ) : null}
             {highlightLine ? (
-              <Badge tone="warning" title="Line focused from a finding or search result">
-                line {highlightLine}
+              <Badge tone="warning" title={t("Line focused from a finding or search result")}>
+                {t("line {line}", { line: highlightLine })}
               </Badge>
             ) : null}
           </div>
@@ -938,7 +941,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
         <div className="min-h-0 flex-1 overflow-auto bg-ink-950/40">
           {error ? (
             <div className="p-4">
-              <Banner tone="error" title="Cannot display entry">
+              <Banner tone="error" title={t("Cannot display entry")}>
                 {error}
               </Banner>
             </div>
@@ -947,21 +950,21 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
             <EmptyState
               className="h-full"
               icon={<FileText className="h-5 w-5" />}
-              title="Select a file to view its contents"
-              description="Use the tree on the left, or search across content and paths. Files are decoded as untrusted text and rendered without executing anything."
+              title={t("Select a file to view its contents")}
+              description={t("Use the tree on the left, or search across content and paths. Files are decoded as untrusted text and rendered without executing anything.")}
             />
           ) : loadingChunk && !chunk ? (
-            <Spinner label="Reading entry…" />
+            <Spinner label={t("Reading entry…")} />
           ) : viewTab === "formatted" ? (
             <div className="flex h-full flex-col">
               {formatting ? (
-                <Spinner label="Parsing and formatting document…" />
+                <Spinner label={t("Parsing and formatting document…")} />
               ) : formatError ? (
                 <div className="p-4">
-                  <Banner tone="warning" title="Document could not be formatted">
+                  <Banner tone="warning" title={t("Document could not be formatted")}>
                     {formatError}
                     <div className="mt-1 text-[11.5px] opacity-80">
-                      The raw view remains available. Formatting is limited to 512 KiB and never guesses a schema.
+                      {t("The raw view remains available. Formatting is limited to 512 KiB and never guesses a schema.")}
                     </div>
                   </Banner>
                 </div>
@@ -969,7 +972,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                 <>
                   <div className="flex shrink-0 items-center gap-2 border-b border-ink-700/50 px-3 py-1.5 text-[11px] text-slate-500">
                     <Badge tone="info">{formatted.format.toUpperCase()}</Badge>
-                    <span>Pretty-printed from parsed structure — comments and original ordering may differ from raw.</span>
+                    <span>{t("Pretty-printed from parsed structure — comments and original ordering may differ from raw.")}</span>
                   </div>
                   <CodeView text={formatted.content} className="min-h-0 flex-1 font-mono text-[12px] leading-[1.55]" wrap />
                 </>
@@ -979,35 +982,33 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
             <div className="flex h-full flex-col">
               {chunk.is_binary ? (
                 <div className="p-3">
-                  <Banner tone="info" title="Binary content">
-                    This entry is not valid text ({formatBytes(chunk.total_size)}). A hexadecimal preview of the first
-                    bytes is shown; binary content is never interpreted or executed.
+                  <Banner tone="info" title={t("Binary content")}>
+                    {t("This entry is not valid text ({size}). A hexadecimal preview of the first bytes is shown; binary content is never interpreted or executed.", { size: formatBytes(chunk.total_size) })}
                   </Banner>
                   <pre className="code-surface mt-3 overflow-auto p-3 font-mono text-[11.5px] leading-[1.55] text-slate-300">
-                    {chunk.hex_preview || "(empty)"}
+                    {chunk.hex_preview || t("(empty)")}
                   </pre>
                 </div>
               ) : (
                 <>
                   {chunk.had_encoding_errors ? (
                     <div className="shrink-0 p-2.5 pb-0">
-                      <Banner tone="warning" title="Encoding errors in this chunk">
-                        Invalid byte sequences were replaced with U+FFFD (detected as {chunk.encoding}). The original
-                        bytes are unchanged.
+                      <Banner tone="warning" title={t("Encoding errors in this chunk")}>
+                        {t("Invalid byte sequences were replaced with U+FFFD (detected as {encoding}). The original bytes are unchanged.", { encoding: chunk.encoding })}
                       </Banner>
                     </div>
                   ) : null}
                   <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-[11px] text-slate-500">
                     <span>
-                      Bytes <span className="font-mono text-slate-400">{formatNumber(chunk.offset)}</span>–
-                      <span className="font-mono text-slate-400">{formatNumber(chunk.offset + chunk.returned_bytes)}</span> of{" "}
+                      {t("Bytes")} <span className="font-mono text-slate-400">{formatNumber(chunk.offset)}</span>–
+                      <span className="font-mono text-slate-400">{formatNumber(chunk.offset + chunk.returned_bytes)}</span> {t("of")}{" "}
                       <span className="font-mono text-slate-400">{formatNumber(chunk.total_size)}</span>
                     </span>
                     <span>· {chunk.encoding}</span>
-                    {chunk.eof ? <Badge tone="outline">end of file</Badge> : <Badge tone="info">partial — more chunks available</Badge>}
-                    {chunkStartLine !== 1 ? <span>· lines shown from {formatNumber(chunkStartLine)}</span> : null}
+                    {chunk.eof ? <Badge tone="outline">{t("end of file")}</Badge> : <Badge tone="info">{t("partial — more chunks available")}</Badge>}
+                    {chunkStartLine !== 1 ? <span>{t("· lines shown from {line}", { line: formatNumber(chunkStartLine) })}</span> : null}
                     {highlightLine && chunkStartLine > 1 && highlightLine < chunkStartLine ? (
-                      <span className="text-amber-300/80">· highlight is outside this chunk</span>
+                      <span className="text-amber-300/80">{t("· highlight is outside this chunk")}</span>
                     ) : null}
                   </div>
                   <div className="min-h-0 flex-1 overflow-auto">
@@ -1025,8 +1026,8 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
           ) : !error ? (
             <EmptyState
               icon={<FileText className="h-5 w-5" />}
-              title="Nothing loaded"
-              description="Select a file or use search to inspect content."
+              title={t("Nothing loaded")}
+              description={t("Select a file or use search to inspect content.")}
             />
           ) : null}
         </div>
@@ -1036,14 +1037,14 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
       <aside className="hidden w-[300px] shrink-0 flex-col overflow-y-auto border-l border-ink-700/60 bg-ink-900/50 lg:flex">
         <div className="border-b border-ink-700/60 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-200">
-            <Info className="h-3.5 w-3.5 text-harbor" /> Metadata
+            <Info className="h-3.5 w-3.5 text-harbor" /> {t("Metadata")}
           </div>
-          <div className="mt-0.5 text-[10.5px] text-slate-500">From bundle IR and archive headers</div>
+          <div className="mt-0.5 text-[10.5px] text-slate-500">{t("From bundle IR and archive headers")}</div>
         </div>
         {selectedEntry ? (
           <div className="space-y-4 p-3.5">
             <div>
-              <div className="label mb-1">Path</div>
+              <div className="label mb-1">{t("Path")}</div>
               <div className="break-all font-mono text-[11.5px] leading-relaxed text-slate-200">{selectedEntry.path}</div>
             </div>
 
@@ -1055,52 +1056,51 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
             </div>
 
             {selectedEntry.kind !== "file" ? (
-              <Banner tone="warning" title="Not a regular file">
+              <Banner tone="warning" title={t("Not a regular file")}>
                 {selectedEntry.kind === "symlink"
-                  ? "This entry is a symbolic link. DiagHarbor lists it but never follows or reads its target."
-                  : "This entry is a special file (FIFO, device or other). It is listed but never opened."}
+                  ? t("This entry is a symbolic link. DiagHarbor lists it but never follows or reads its target.")
+                  : t("This entry is a special file (FIFO, device or other). It is listed but never opened.")}
               </Banner>
             ) : null}
 
             {selectedEntry.is_nested_archive ? (
-              <Banner tone="info" title="Nested archive">
-                Archives inside the bundle are not extracted or recursed into. Download-free inspection stops at this
-                entry to prevent archive bombs.
+              <Banner tone="info" title={t("Nested archive")}>
+                {t("Archives inside the bundle are not extracted or recursed into. Download-free inspection stops at this entry to prevent archive bombs.")}
               </Banner>
             ) : null}
 
             <dl className="space-y-2.5 text-[11.5px]">
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Size</dt>
+                <dt className="text-slate-500">{t("Size")}</dt>
                 <dd className="font-mono text-slate-200">{formatBytes(selectedEntry.size)}</dd>
               </div>
               {selectedEntry.compressed_size !== undefined ? (
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Compressed</dt>
+                  <dt className="text-slate-500">{t("Compressed")}</dt>
                   <dd className="font-mono text-slate-200">{formatBytes(selectedEntry.compressed_size)}</dd>
                 </div>
               ) : null}
               {selectedEntry.modified ? (
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Modified (UTC)</dt>
+                  <dt className="text-slate-500">{t("Modified (UTC)")}</dt>
                   <dd className="text-right font-mono text-slate-200">{formatUtc(selectedEntry.modified)}</dd>
                 </div>
               ) : null}
               {selectedEntry.modified_raw ? (
                 <div>
-                  <dt className="text-slate-500">Raw modified value</dt>
+                  <dt className="text-slate-500">{t("Raw modified value")}</dt>
                   <dd className="mt-0.5 break-all font-mono text-[11px] text-slate-400">{selectedEntry.modified_raw}</dd>
                 </div>
               ) : null}
               {selectedEntry.encoding ? (
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Encoding</dt>
+                  <dt className="text-slate-500">{t("Encoding")}</dt>
                   <dd className="font-mono text-slate-200">{selectedEntry.encoding}</dd>
                 </div>
               ) : null}
               {selectedEntry.log_event_count !== undefined ? (
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Parsed events</dt>
+                  <dt className="text-slate-500">{t("Parsed events")}</dt>
                   <dd className="font-mono text-slate-200">{formatNumber(selectedEntry.log_event_count)}</dd>
                 </div>
               ) : null}
@@ -1109,7 +1109,7 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
             {selectedEntry.had_encoding_errors ? (
               <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/[0.07] p-2 text-[11.5px] text-amber-200">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                This file contained invalid byte sequences; they are shown as U+FFFD.
+                {t("This file contained invalid byte sequences; they are shown as U+FFFD.")}
               </div>
             ) : null}
 
@@ -1123,15 +1123,15 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
                   <div className="mt-1.5 flex items-center justify-between">
                     <span className="font-mono text-[10px] text-slate-600">{shortenHash(sha, 10)}</span>
                     <Button size="sm" variant="ghost" className="h-6 px-1.5" onClick={() => void copySha()}>
-                      <Copy className="h-3 w-3" /> {copied ? "Copied" : "Copy"}
+                      <Copy className="h-3 w-3" /> {copied ? t("Copied") : t("Copy")}
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="text-[11.5px] text-slate-500">
                   {chunk && chunk.offset !== 0
-                    ? "Hashes are computed for the whole entry when the first chunk is loaded."
-                    : "Not computed for this entry."}
+                    ? t("Hashes are computed for the whole entry when the first chunk is loaded.")
+                    : t("Not computed for this entry.")}
                 </div>
               )}
             </div>
@@ -1139,19 +1139,19 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
             {chunk ? (
               <dl className="space-y-1.5 rounded-lg border border-ink-700/60 bg-ink-900/50 p-2.5 text-[11px]">
                 <div className="flex justify-between">
-                  <dt className="text-slate-500">Total size</dt>
+                  <dt className="text-slate-500">{t("Total size")}</dt>
                   <dd className="font-mono text-slate-300">{formatNumber(chunk.total_size)} B</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-slate-500">Chunk offset</dt>
+                  <dt className="text-slate-500">{t("Chunk offset")}</dt>
                   <dd className="font-mono text-slate-300">{formatNumber(chunk.offset)} B</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-slate-500">Chunk bytes</dt>
+                  <dt className="text-slate-500">{t("Chunk bytes")}</dt>
                   <dd className="font-mono text-slate-300">{formatNumber(chunk.returned_bytes)} B</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-slate-500">Imported</dt>
+                  <dt className="text-slate-500">{t("Imported")}</dt>
                   <dd className="text-slate-300">{formatDateTime(bundle.summary.imported_at)}</dd>
                 </div>
               </dl>
@@ -1160,25 +1160,24 @@ export default function Explorer({ activeBundleId, bundles, explorerTarget, navi
         ) : (
           <div className="flex-1 p-4">
             <div className="rounded-lg border border-dashed border-ink-700/70 p-4 text-[12px] leading-relaxed text-slate-500">
-              Select a file to see its size, category, parse status, encoding, trust state and SHA-256 hash.
+              {t("Select a file to see its size, category, parse status, encoding, trust state and SHA-256 hash.")}
             </div>
             <div className="mt-4 space-y-2 text-[11.5px] text-slate-500">
               <div className="flex items-start gap-2">
                 <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/80" />
-                Bundle content is untrusted. Scripts, HTML and JavaScript are never executed or rendered as active
-                content.
+                {t("Bundle content is untrusted. Scripts, HTML and JavaScript are never executed or rendered as active content.")}
               </div>
               <div className="flex items-start gap-2">
                 <FileJson className="mt-0.5 h-3.5 w-3.5 shrink-0 text-harbor/80" />
-                JSON, YAML and TOML files can be viewed pretty-printed; raw bytes always remain one click away.
+                {t("JSON, YAML and TOML files can be viewed pretty-printed; raw bytes always remain one click away.")}
               </div>
             </div>
           </div>
         )}
 
         <div className="mt-auto border-t border-ink-700/60 px-3.5 py-2.5 text-[10.5px] leading-relaxed text-slate-500">
-          <span className="text-slate-400">Tip:</span> click a line reference in Findings to jump straight to the raw
-          evidence line.
+          <span className="text-slate-400">{t("Tip:")}</span>{" "}
+          {t("click a line reference in Findings to jump straight to the raw evidence line.")}
         </div>
       </aside>
     </div>

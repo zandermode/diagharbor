@@ -18,6 +18,7 @@ import {
   writeManifestFile,
 } from "../lib/api";
 import { formatDateTime } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import type {
   EvidenceManifest,
   ManifestSignature,
@@ -35,6 +36,7 @@ function signatureTone(status: string): "success" | "danger" | "warning" {
 }
 
 export default function Evidence({ activeBundleId, bundles, navigate }: PageProps) {
+  const { t } = useI18n();
   const bundleMeta = bundles.find((b) => b.summary.bundle_id === activeBundleId) ?? null;
 
   const [manifest, setManifest] = useState<EvidenceManifest | null>(null);
@@ -109,11 +111,11 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
           <EmptyState
             className="h-full"
             icon={<ShieldCheck className="h-5 w-5" />}
-            title="No bundle selected"
-            description="Import a bundle to generate a SHA-256 manifest, verify it, and check optional Ed25519 detached signatures."
+            title={t("No bundle selected")}
+            description={t("Import a bundle to generate a SHA-256 manifest, verify it, and check optional Ed25519 detached signatures.")}
             action={
               <Button variant="primary" onClick={() => navigate("import")}>
-                Import a bundle
+                {t("Import a bundle")}
               </Button>
             }
           />
@@ -138,7 +140,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
   const saveManifest = async () => {
     setActionError(null);
-    const picked = await pickSavePath("Save SHA-256 manifest", "manifest.json");
+    const picked = await pickSavePath(t("Save SHA-256 manifest"), "manifest.json");
     if (!picked) return;
     setSaving(true);
     try {
@@ -164,7 +166,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
   const runVerify = async () => {
     if (!manifestPath.trim()) {
-      setActionError("Choose or enter a manifest path first.");
+      setActionError(t("Choose or enter a manifest path first."));
       return;
     }
     setVerifying(true);
@@ -187,7 +189,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
   const createKey = async () => {
     setActionError(null);
-    const picked = await pickSavePath("Save new Ed25519 signing key", "diagharbor-signing-key.json");
+    const picked = await pickSavePath(t("Save new Ed25519 signing key"), "diagharbor-signing-key.json");
     if (!picked) return;
     setGeneratingKey(true);
     try {
@@ -204,7 +206,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
   const runSign = async () => {
     if (!signManifestPath.trim() || !signKeyPath.trim()) {
-      setActionError("Choose a manifest file and a signing key file first.");
+      setActionError(t("Choose a manifest file and a signing key file first."));
       return;
     }
     setSigning(true);
@@ -233,7 +235,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
   const addTrustedKey = async () => {
     if (!publicKey.trim()) {
-      setActionError("Enter or browse a public key before pinning it.");
+      setActionError(t("Enter or browse a public key before pinning it."));
       return;
     }
     setTrustBusy(true);
@@ -264,53 +266,51 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
   return (
     <div className="h-full space-y-4 overflow-auto p-4">
-      {error ? <Banner tone="error" title="Manifest generation failed">{error}</Banner> : null}
-      {actionError ? <Banner tone="error" title="Action failed">{actionError}</Banner> : null}
+      {error ? <Banner tone="error" title={t("Manifest generation failed")}>{error}</Banner> : null}
+      {actionError ? <Banner tone="error" title={t("Action failed")}>{actionError}</Banner> : null}
 
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
         <Panel>
           <PanelHeader
-            title="SHA-256 manifest"
-            subtitle={`${bundleMeta.summary.title} · ${bundleMeta.summary.file_count} files`}
+            title={t("SHA-256 manifest")}
+            subtitle={t("{title} · {count} files", { title: bundleMeta.summary.title, count: bundleMeta.summary.file_count })}
             icon={<FileCheck2 className="h-4 w-4" />}
             actions={
               <>
                 <Button variant="secondary" size="sm" loading={manifestLoading} onClick={() => void loadManifest()}>
-                  Preview manifest
+                  {t("Preview manifest")}
                 </Button>
                 <Button variant="primary" size="sm" loading={saving} disabled={!manifest} onClick={() => void saveManifest()}>
-                  Save manifest…
+                  {t("Save manifest…")}
                 </Button>
               </>
             }
           />
           <div className="space-y-2 p-4 text-[12px] text-slate-400">
             <p>
-              A manifest records the size and SHA-256 of every regular file plus bundle metadata. It is written as
-              pretty JSON with a trailing newline; that exact byte sequence is what a detached signature covers.
-              Existing files are never overwritten.
+              {t("A manifest records the size and SHA-256 of every regular file plus bundle metadata. It is written as pretty JSON with a trailing newline; that exact byte sequence is what a detached signature covers. Existing files are never overwritten.")}
             </p>
             {savedPath ? (
-              <Banner tone="success" title="Manifest written">
-                <span className="mono break-all">{savedPath}</span> — you can now verify the bundle against it below.
+              <Banner tone="success" title={t("Manifest written")}>
+                <span className="mono break-all">{savedPath}</span> {t("— you can now verify the bundle against it below.")}
               </Banner>
             ) : null}
-            {manifestLoading ? <Spinner label="Hashing bundle entries…" /> : null}
+            {manifestLoading ? <Spinner label={t("Hashing bundle entries…")} /> : null}
             {manifest ? (
               <div className="rounded-lg border border-ink-700/60 bg-ink-950/50 p-3">
                 <div className="flex flex-wrap gap-2 text-[11.5px]">
-                  <Badge tone="outline">schema {manifest.schema_version}</Badge>
-                  <Badge tone="outline">generated {formatDateTime(manifest.generated_at)}</Badge>
-                  <Badge tone="outline">{manifest.files.length} files</Badge>
-                  <Badge tone="warning" title="A manifest alone does not authenticate the origin">{manifest.authenticity.status}</Badge>
+                  <Badge tone="outline">{t("schema {version}", { version: manifest.schema_version })}</Badge>
+                  <Badge tone="outline">{t("generated {date}", { date: formatDateTime(manifest.generated_at) })}</Badge>
+                  <Badge tone="outline">{t("{count} files", { count: manifest.files.length })}</Badge>
+                  <Badge tone="warning" title={t("A manifest alone does not authenticate the origin")}>{manifest.authenticity.status}</Badge>
                 </div>
                 <p className="mt-2 text-[11.5px] text-slate-500">{manifest.authenticity.statement}</p>
                 <div className="mt-2 max-h-[220px] overflow-auto rounded border border-ink-800/70">
                   <table className="w-full text-[11.5px]">
                     <thead className="sticky top-0 bg-ink-900/95 text-left text-[10px] uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="px-2 py-1.5 font-medium">Path</th>
-                        <th className="px-2 py-1.5 text-right font-medium">Size</th>
+                        <th className="px-2 py-1.5 font-medium">{t("Path")}</th>
+                        <th className="px-2 py-1.5 text-right font-medium">{t("Size")}</th>
                         <th className="px-2 py-1.5 font-medium">SHA-256</th>
                       </tr>
                     </thead>
@@ -327,19 +327,19 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                 </div>
               </div>
             ) : !manifestLoading ? (
-              <div className="text-[11.5px] text-slate-500">Preview the manifest to inspect hashes before saving it.</div>
+              <div className="text-[11.5px] text-slate-500">{t("Preview the manifest to inspect hashes before saving it.")}</div>
             ) : null}
           </div>
         </Panel>
 
         <Panel>
           <PanelHeader
-            title="Verify bundle"
-            subtitle="Integrity is not authenticity; signatures are checked separately"
+            title={t("Verify bundle")}
+            subtitle={t("Integrity is not authenticity; signatures are checked separately")}
             icon={<FileSignature className="h-4 w-4" />}
           />
           <div className="space-y-3 p-4">
-            <Field label="Manifest file">
+            <Field label={t("Manifest file")}>
               <div className="flex gap-2">
                 <Input
                   className="flex-1 font-mono text-[11.5px]"
@@ -348,11 +348,11 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                   onChange={(e) => setManifestPath(e.target.value)}
                 />
                 <Button variant="outline" size="sm" onClick={() => void browse(pickManifestPath, setManifestPath)}>
-                  Browse…
+                  {t("Browse…")}
                 </Button>
               </div>
             </Field>
-            <Field label="Detached signature (optional)" hint="Ed25519 signature JSON, e.g. manifest.json.sig.json">
+            <Field label={t("Detached signature (optional)")} hint={t("Ed25519 signature JSON, e.g. manifest.json.sig.json")}>
               <div className="flex gap-2">
                 <Input
                   className="flex-1 font-mono text-[11.5px]"
@@ -361,13 +361,13 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                   onChange={(e) => setSignaturePath(e.target.value)}
                 />
                 <Button variant="outline" size="sm" onClick={() => void browse(pickSignaturePath, setSignaturePath)}>
-                  Browse…
+                  {t("Browse…")}
                 </Button>
               </div>
             </Field>
             <Field
-              label="Expected public key (optional)"
-              hint="Hex public key or path to a JSON key/signature file. Required for signed_trusted: when left empty, a key you pinned below is used; otherwise a valid signature is self-asserted and stays not_verified."
+              label={t("Expected public key (optional)")}
+              hint={t("Hex public key or path to a JSON key/signature file. Required for signed_trusted: when left empty, a key you pinned below is used; otherwise a valid signature is self-asserted and stays not_verified.")}
             >
               <div className="flex gap-2">
                 <Input
@@ -377,16 +377,17 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                   onChange={(e) => setPublicKey(e.target.value)}
                 />
                 <Button variant="outline" size="sm" onClick={() => void browse(pickPublicKeyPath, setPublicKey)}>
-                  Browse…
+                  {t("Browse…")}
                 </Button>
               </div>
             </Field>
             <div className="flex items-center gap-2">
               <Button variant="primary" loading={verifying} onClick={() => void runVerify()}>
-                <ShieldCheck className="h-4 w-4" /> Verify
+                <ShieldCheck className="h-4 w-4" /> {t("Verify")}
               </Button>
               <span className="text-[11.5px] text-slate-500">
-                Keys are local files (create one below or with <span className="mono">diag-harbor keygen</span>), not a PKI.
+                {t("Keys are local files (create one below or with")} <span className="mono">diag-harbor keygen</span>
+                {t("), not a PKI.")}
               </span>
             </div>
           </div>
@@ -396,12 +397,12 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-3">
         <Panel>
           <PanelHeader
-            title="Sign manifest"
-            subtitle="Detached Ed25519 signature over the exact manifest file bytes"
+            title={t("Sign manifest")}
+            subtitle={t("Detached Ed25519 signature over the exact manifest file bytes")}
             icon={<FileSignature className="h-4 w-4" />}
           />
           <div className="space-y-3 p-4">
-            <Field label="Manifest file" hint="A manifest already written to disk (signing covers its exact bytes)">
+            <Field label={t("Manifest file")} hint={t("A manifest already written to disk (signing covers its exact bytes)")}>
               <div className="flex gap-2">
                 <Input
                   className="flex-1 font-mono text-[11.5px]"
@@ -410,11 +411,11 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                   onChange={(e) => setSignManifestPath(e.target.value)}
                 />
                 <Button variant="outline" size="sm" onClick={() => void browse(pickManifestPath, setSignManifestPath)}>
-                  Browse…
+                  {t("Browse…")}
                 </Button>
               </div>
             </Field>
-            <Field label="Signing key file" hint="Private key JSON created by keygen (unencrypted or passphrase-protected)">
+            <Field label={t("Signing key file")} hint={t("Private key JSON created by keygen (unencrypted or passphrase-protected)")}>
               <div className="flex gap-2">
                 <Input
                   className="flex-1 font-mono text-[11.5px]"
@@ -423,20 +424,20 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                   onChange={(e) => setSignKeyPath(e.target.value)}
                 />
                 <Button variant="outline" size="sm" onClick={() => void browse(pickSigningKeyPath, setSignKeyPath)}>
-                  Browse…
+                  {t("Browse…")}
                 </Button>
               </div>
             </Field>
-            <Field label="Key passphrase (only for encrypted keys)">
+            <Field label={t("Key passphrase (only for encrypted keys)")}>
               <Input
                 type="password"
                 autoComplete="off"
-                placeholder="Leave empty for an unencrypted key file"
+                placeholder={t("Leave empty for an unencrypted key file")}
                 value={signPassphrase}
                 onChange={(e) => setSignPassphrase(e.target.value)}
               />
             </Field>
-            <Field label="Signature output (optional)" hint="Defaults to <manifest>.sig.json. Existing files are never overwritten.">
+            <Field label={t("Signature output (optional)")} hint={t("Defaults to <manifest>.sig.json. Existing files are never overwritten.")}>
               <div className="flex gap-2">
                 <Input
                   className="flex-1 font-mono text-[11.5px]"
@@ -447,24 +448,24 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => void browse(() => pickSavePath("Save detached signature", "manifest.json.sig.json"), setSignatureOutPath)}
+                  onClick={() => void browse(() => pickSavePath(t("Save detached signature"), "manifest.json.sig.json"), setSignatureOutPath)}
                 >
-                  Choose…
+                  {t("Choose…")}
                 </Button>
               </div>
             </Field>
             <div className="flex items-center gap-2">
               <Button variant="primary" loading={signing} onClick={() => void runSign()}>
-                <FileSignature className="h-4 w-4" /> Sign manifest
+                <FileSignature className="h-4 w-4" /> {t("Sign manifest")}
               </Button>
-              <span className="text-[11.5px] text-slate-500">The passphrase stays in this window and is sent only to the local backend.</span>
+              <span className="text-[11.5px] text-slate-500">{t("The passphrase stays in this window and is sent only to the local backend.")}</span>
             </div>
             {signatureResult && signedTo ? (
-              <Banner tone="success" title="Signature written">
+              <Banner tone="success" title={t("Signature written")}>
                 <div className="space-y-1">
                   <div className="mono break-all">{signedTo}</div>
                   <div>
-                    key id <span className="mono">{signatureResult.key_id}</span> · public key{" "}
+                    {t("key id")} <span className="mono">{signatureResult.key_id}</span> · {t("public key")}{" "}
                     <span className="mono break-all">{signatureResult.public_key}</span>
                   </div>
                   <div className="text-[11px] text-slate-400">{signatureResult.statement}</div>
@@ -476,88 +477,89 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
         <Panel>
           <PanelHeader
-            title="Signing key"
-            subtitle="Generate a local Ed25519 keypair"
+            title={t("Signing key")}
+            subtitle={t("Generate a local Ed25519 keypair")}
             icon={<KeyRound className="h-4 w-4" />}
           />
           <div className="space-y-3 p-4">
             <p className="text-[12px] text-slate-400">
-              Optionally set a passphrase to encrypt the private key with Argon2id + AES-256-GCM. Leave it empty to
-              store the private key unencrypted. The key file is never overwritten and the public key is not encrypted.
+              {t("Optionally set a passphrase to encrypt the private key with Argon2id + AES-256-GCM. Leave it empty to store the private key unencrypted. The key file is never overwritten and the public key is not encrypted.")}
             </p>
-            <Field label="Passphrase for the new key (optional)">
+            <Field label={t("Passphrase for the new key (optional)")}>
               <Input
                 type="password"
                 autoComplete="new-password"
-                placeholder="Leave empty to store the key unencrypted"
+                placeholder={t("Leave empty to store the key unencrypted")}
                 value={newKeyPassphrase}
                 onChange={(e) => setNewKeyPassphrase(e.target.value)}
               />
             </Field>
             <Button variant="primary" loading={generatingKey} onClick={() => void createKey()}>
-              <KeyRound className="h-4 w-4" /> Generate key…
+              <KeyRound className="h-4 w-4" /> {t("Generate key…")}
             </Button>
             {keySummary ? (
-              <Banner tone="success" title={`Key generated (${keySummary.encrypted ? "encrypted" : "unencrypted"})`}>
+              <Banner
+                tone="success"
+                title={t("Key generated ({state})", { state: keySummary.encrypted ? t("encrypted") : t("unencrypted") })}
+              >
                 <div className="space-y-1">
                   <div className="mono break-all">{keySummary.key_file}</div>
                   <div>
-                    key id <span className="mono">{keySummary.key_id}</span>
+                    {t("key id")} <span className="mono">{keySummary.key_id}</span>
                   </div>
                   <div>
-                    public key <span className="mono break-all">{keySummary.public_key}</span>
+                    {t("public key")} <span className="mono break-all">{keySummary.public_key}</span>
                   </div>
                   <div className="text-[11px] text-amber-300/90">{keySummary.warning}</div>
                 </div>
               </Banner>
             ) : null}
             <p className="text-[11.5px] text-slate-500">
-              Local keys are not a PKI or identity certificate. Share the public key out of band; a signature is only
-              reported as <span className="mono">signed_trusted</span> when it verifies against the expected key.
+              {t("Local keys are not a PKI or identity certificate. Share the public key out of band; a signature is only reported as")}{" "}
+              <span className="mono">signed_trusted</span> {t("when it verifies against the expected key.")}
             </p>
           </div>
         </Panel>
 
         <Panel>
           <PanelHeader
-            title="Pinned public keys"
-            subtitle="Local pin list used when no expected key is supplied"
+            title={t("Pinned public keys")}
+            subtitle={t("Local pin list used when no expected key is supplied")}
             icon={<ShieldCheck className="h-4 w-4" />}
           />
           <div className="space-y-3 p-4">
             <p className="text-[12px] text-slate-400">
-              Pin a public key you received out of band. During verification without an explicit expected key, a
-              signature from a pinned key is checked against it. This is a local trust-on-first-use list, not a PKI.
+              {t("Pin a public key you received out of band. During verification without an explicit expected key, a signature from a pinned key is checked against it. This is a local trust-on-first-use list, not a PKI.")}
             </p>
-            <Field label="Public key to pin" hint="Uses the public key currently entered in the Verify panel">
+            <Field label={t("Public key to pin")} hint={t("Uses the public key currently entered in the Verify panel")}>
               <div className="flex gap-2">
                 <Input
                   className="flex-1 font-mono text-[11.5px]"
-                  placeholder="64-character hex public key"
+                  placeholder={t("64-character hex public key")}
                   value={publicKey}
                   onChange={(e) => setPublicKey(e.target.value)}
                 />
                 <Button variant="outline" size="sm" onClick={() => void browse(pickPublicKeyPath, setPublicKey)}>
-                  Browse…
+                  {t("Browse…")}
                 </Button>
               </div>
             </Field>
-            <Field label="Label (optional)">
+            <Field label={t("Label (optional)")}>
               <div className="flex gap-2">
                 <Input
                   className="flex-1"
-                  placeholder="e.g. Release signing key"
+                  placeholder={t("e.g. Release signing key")}
                   value={trustLabel}
                   onChange={(e) => setTrustLabel(e.target.value)}
                 />
                 <Button variant="primary" size="sm" loading={trustBusy} onClick={() => void addTrustedKey()}>
-                  <Plus className="h-3.5 w-3.5" /> Pin
+                  <Plus className="h-3.5 w-3.5" /> {t("Pin")}
                 </Button>
               </div>
             </Field>
             {trustedKeys.length === 0 ? (
               <div className="rounded-lg border border-dashed border-ink-700/60 p-3 text-[11.5px] text-slate-500">
-                No public keys are pinned yet.
+                {t("No public keys are pinned yet.")}
               </div>
             ) : (
               <div className="space-y-2">
@@ -567,7 +569,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                       <span className="text-[12px] font-medium text-slate-200">{k.label}</span>
                       <div className="flex items-center gap-1">
                         <Button variant="outline" size="sm" onClick={() => setPublicKey(k.public_key)}>
-                          Use
+                          {t("Use")}
                         </Button>
                         <Button variant="ghost" size="sm" disabled={trustBusy} onClick={() => void removeTrustedKey(k.public_key)}>
                           <Trash2 className="h-3.5 w-3.5" />
@@ -575,7 +577,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                       </div>
                     </div>
                     <div className="mt-1 text-[11px] text-slate-500">
-                      key id <span className="mono">{k.key_id}</span>
+                      {t("key id")} <span className="mono">{k.key_id}</span>
                     </div>
                     <div className="mono break-all text-[10.5px] text-slate-600">{k.public_key}</div>
                   </div>
@@ -588,20 +590,23 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
       {verifying ? (
         <Panel>
-          <Spinner label="Recomputing hashes and checking the manifest…" />
+          <Spinner label={t("Recomputing hashes and checking the manifest…")} />
         </Panel>
       ) : null}
 
       {report ? (
         <Panel>
           <PanelHeader
-            title="Verification report"
-            subtitle={`Verified ${formatDateTime(report.verified_at)} · manifest schema ${report.manifest_schema_valid ? "valid" : "invalid"}`}
+            title={t("Verification report")}
+            subtitle={t("Verified {date} · manifest schema {state}", {
+              date: formatDateTime(report.verified_at),
+              state: report.manifest_schema_valid ? t("valid") : t("invalid"),
+            })}
             icon={<ShieldQuestion className="h-4 w-4" />}
             actions={
               <>
                 <Badge tone={report.integrity_verified ? "success" : "danger"}>
-                  integrity {report.integrity_verified ? "verified" : "failed"}
+                  {t("integrity {state}", { state: report.integrity_verified ? t("verified") : t("failed") })}
                 </Badge>
                 <AuthenticityBadge status={report.authenticity} />
               </>
@@ -611,7 +616,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
             <p className="text-[12px] text-slate-400">{report.authenticity_statement}</p>
 
             {report.manifest_schema_errors.length > 0 ? (
-              <Banner tone="error" title="Manifest schema errors">
+              <Banner tone="error" title={t("Manifest schema errors")}>
                 <ul className="list-disc pl-4">
                   {report.manifest_schema_errors.map((e, i) => (
                     <li key={i}>{e}</li>
@@ -624,21 +629,21 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
               <div className="rounded-lg border border-ink-700/60 bg-ink-950/50 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <KeyRound className="h-4 w-4 text-harbor" />
-                  <span className="text-[12.5px] font-semibold text-slate-200">Signature check</span>
+                  <span className="text-[12.5px] font-semibold text-slate-200">{t("Signature check")}</span>
                   <Badge tone={signatureTone(report.signature.status)}>{report.signature.status}</Badge>
                   <Badge tone="outline">{report.signature.algorithm}</Badge>
-                  {report.signature.key_id ? <Badge tone="outline">key id {report.signature.key_id}</Badge> : null}
+                  {report.signature.key_id ? <Badge tone="outline">{t("key id")} {report.signature.key_id}</Badge> : null}
                   {report.signature.trusted_key_match === true ? (
-                    <Badge tone="success">expected key matched</Badge>
+                    <Badge tone="success">{t("expected key matched")}</Badge>
                   ) : report.signature.trusted_key_match === false ? (
-                    <Badge tone="danger">expected key mismatch</Badge>
+                    <Badge tone="danger">{t("expected key mismatch")}</Badge>
                   ) : (
-                    <Badge tone="warning" title="No expected public key was supplied; the embedded key is self-asserted">
-                      no expected key supplied
+                    <Badge tone="warning" title={t("No expected public key was supplied; the embedded key is self-asserted")}>
+                      {t("no expected key supplied")}
                     </Badge>
                   )}
                   <Badge tone={report.signature.manifest_sha256_matches ? "success" : "danger"}>
-                    manifest digest {report.signature.manifest_sha256_matches ? "matches" : "differs"}
+                    {t("manifest digest {state}", { state: report.signature.manifest_sha256_matches ? t("matches") : t("differs") })}
                   </Badge>
                 </div>
                 <p className="mt-2 text-[11.5px] text-slate-500">{report.signature.statement}</p>
@@ -646,18 +651,17 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                   <p className="mt-1 text-[11.5px] text-amber-300/90">{report.signature.detail}</p>
                 ) : null}
                 {report.signature.public_key ? (
-                  <div className="mono mt-2 break-all text-[10.5px] text-slate-600">embedded key: {report.signature.public_key}</div>
+                  <div className="mono mt-2 break-all text-[10.5px] text-slate-600">{t("embedded key: {key}", { key: report.signature.public_key })}</div>
                 ) : null}
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-ink-700/60 p-3 text-[11.5px] text-slate-500">
-                No signature was supplied. Only file hashes and bundle fields were checked; the origin is not
-                authenticated.
+                {t("No signature was supplied. Only file hashes and bundle fields were checked; the origin is not authenticated.")}
               </div>
             )}
 
             {report.notes.length > 0 ? (
-              <Banner tone="info" title="Notes">
+              <Banner tone="info" title={t("Notes")}>
                 <ul className="list-disc space-y-0.5 pl-4">
                   {report.notes.map((n, i) => (
                     <li key={i}>{n}</li>
@@ -669,18 +673,23 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
               <div className="rounded-lg border border-ink-700/60">
                 <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">
-                  Files · {report.summary.files_ok}/{report.summary.files_total} ok
+                  {t("Files · {ok}/{total} ok", { ok: report.summary.files_ok, total: report.summary.files_total })}
                   {report.summary.files_mismatched + report.summary.files_missing + report.summary.files_unexpected + report.summary.files_unreadable > 0
-                    ? ` · ${report.summary.files_mismatched} mismatched, ${report.summary.files_missing} missing, ${report.summary.files_unexpected} unexpected, ${report.summary.files_unreadable} unreadable`
+                    ? t(" · {mismatched} mismatched, {missing} missing, {unexpected} unexpected, {unreadable} unreadable", {
+                        mismatched: report.summary.files_mismatched,
+                        missing: report.summary.files_missing,
+                        unexpected: report.summary.files_unexpected,
+                        unreadable: report.summary.files_unreadable,
+                      })
                     : ""}
                 </div>
                 <div className="max-h-[280px] overflow-auto">
                   <table className="w-full text-[11.5px]">
                     <thead className="sticky top-0 bg-ink-900/95 text-left text-[10px] uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="px-3 py-1.5 font-medium">Path</th>
-                        <th className="px-3 py-1.5 font-medium">Status</th>
-                        <th className="px-3 py-1.5 font-medium">Detail</th>
+                        <th className="px-3 py-1.5 font-medium">{t("Path")}</th>
+                        <th className="px-3 py-1.5 font-medium">{t("Status")}</th>
+                        <th className="px-3 py-1.5 font-medium">{t("Detail")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -698,19 +707,22 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
 
               <div className="rounded-lg border border-ink-700/60">
                 <div className="border-b border-ink-700/60 px-3 py-2 text-[12px] font-semibold text-slate-200">
-                  Bundle fields · {report.summary.bundle_fields_checked - report.summary.bundle_fields_mismatched}/{report.summary.bundle_fields_checked} ok
+                  {t("Bundle fields · {ok}/{total} ok", {
+                    ok: report.summary.bundle_fields_checked - report.summary.bundle_fields_mismatched,
+                    total: report.summary.bundle_fields_checked,
+                  })}
                 </div>
                 <div className="max-h-[280px] overflow-auto">
                   {report.bundle_checks.length === 0 ? (
-                    <div className="px-3 py-3 text-[11.5px] text-slate-500">No bundle field checks were recorded.</div>
+                    <div className="px-3 py-3 text-[11.5px] text-slate-500">{t("No bundle field checks were recorded.")}</div>
                   ) : (
                     <table className="w-full text-[11.5px]">
                       <thead className="sticky top-0 bg-ink-900/95 text-left text-[10px] uppercase tracking-wide text-slate-500">
                         <tr>
-                          <th className="px-3 py-1.5 font-medium">Field</th>
-                          <th className="px-3 py-1.5 font-medium">Expected</th>
-                          <th className="px-3 py-1.5 font-medium">Actual</th>
-                          <th className="px-3 py-1.5 font-medium">Status</th>
+                          <th className="px-3 py-1.5 font-medium">{t("Field")}</th>
+                          <th className="px-3 py-1.5 font-medium">{t("Expected")}</th>
+                          <th className="px-3 py-1.5 font-medium">{t("Actual")}</th>
+                          <th className="px-3 py-1.5 font-medium">{t("Status")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -730,7 +742,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
             </div>
 
             {report.unexpected_entries.length > 0 ? (
-              <Banner tone="warning" title={`${report.unexpected_entries.length} unexpected entry/entries in bundle`}>
+              <Banner tone="warning" title={t("{count} unexpected entry/entries in bundle", { count: report.unexpected_entries.length })}>
                 <ul className="mono list-disc pl-4 text-[11.5px]">
                   {report.unexpected_entries.map((e) => (
                     <li key={e}>{e}</li>

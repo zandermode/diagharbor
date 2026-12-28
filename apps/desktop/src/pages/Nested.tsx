@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Archive, Eye, FileArchive, FolderOpen } from "lucide-react";
 import type { PageProps } from "../App";
 import { errorMessage, inspectNestedArchive, listNestedArchives } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { cn, formatBytes } from "../lib/format";
 import type { NestedArchiveView, NestedCandidate } from "../types";
 import { CodeView } from "../components/CodeView";
 import { Badge, Banner, Button, EmptyState, Field, Input, Panel, PanelHeader, Spinner } from "../components/ui";
 
 export default function Nested({ activeBundleId, bundles, navigate }: PageProps) {
+  const { t } = useI18n();
   const bundleMeta = bundles.find((b) => b.summary.bundle_id === activeBundleId) ?? null;
   const [candidates, setCandidates] = useState<NestedCandidate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -90,11 +92,11 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
           <EmptyState
             className="h-full"
             icon={<FileArchive className="h-5 w-5" />}
-            title="No bundle selected"
-            description="Import a bundle to find nested archives. Nested archives are listed by name only and are never expanded automatically."
+            title={t("No bundle selected")}
+            description={t("Import a bundle to find nested archives. Nested archives are listed by name only and are never expanded automatically.")}
             action={
               <Button variant="primary" onClick={() => navigate("import")}>
-                Import a bundle
+                {t("Import a bundle")}
               </Button>
             }
           />
@@ -110,18 +112,18 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
       <div className="flex w-[330px] shrink-0 flex-col gap-3">
         <Panel className="flex min-h-0 flex-1 flex-col">
           <PanelHeader
-            title="Nested archives"
-            subtitle={`${bundleMeta.summary.title} · ${candidates.length} candidate(s)`}
+            title={t("Nested archives")}
+            subtitle={t("{title} · {count} candidate(s)", { title: bundleMeta.summary.title, count: candidates.length })}
             icon={<Archive className="h-4 w-4" />}
           />
           <div className="min-h-0 flex-1 overflow-auto p-2">
             {loading ? (
-              <Spinner label="Scanning entries…" />
+              <Spinner label={t("Scanning entries…")} />
             ) : candidates.length === 0 ? (
               <EmptyState
                 icon={<FolderOpen className="h-5 w-5" />}
-                title="No nested archive candidates"
-                description="No entry in this bundle looks like a nested ZIP, 7z, TAR, TAR.GZ or TAR.XZ archive."
+                title={t("No nested archive candidates")}
+                description={t("No entry in this bundle looks like a nested ZIP, 7z, TAR, TAR.GZ or TAR.XZ archive.")}
               />
             ) : (
               <ul className="space-y-1">
@@ -151,35 +153,34 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
         </Panel>
 
         <Panel className="p-3">
-          <div className="label mb-2">Inspection budgets</div>
+          <div className="label mb-2">{t("Inspection budgets")}</div>
           <div className="grid grid-cols-2 gap-2.5">
-            <Field label="Max depth (1–4)">
+            <Field label={t("Max depth (1–4)")}>
               <Input value={maxDepth} onChange={(e) => setMaxDepth(e.target.value)} inputMode="numeric" />
             </Field>
-            <Field label="Max total (MiB, ≤2048)">
+            <Field label={t("Max total (MiB, ≤2048)")}>
               <Input value={maxTotalMiB} onChange={(e) => setMaxTotalMiB(e.target.value)} inputMode="numeric" />
             </Field>
           </div>
           <p className="mt-2.5 text-[11.5px] text-slate-500">
-            Applied when an entry is opened. The nested archive is parsed in memory only; nothing is extracted to
-            disk, and the same name, symlink, size and compression-ratio checks as the top-level reader apply.
+            {t("Applied when an entry is opened. The nested archive is parsed in memory only; nothing is extracted to disk, and the same name, symlink, size and compression-ratio checks as the top-level reader apply.")}
           </p>
         </Panel>
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        {error ? <Banner tone="error" title="Nested archive error">{error}</Banner> : null}
+        {error ? <Banner tone="error" title={t("Nested archive error")}>{error}</Banner> : null}
         {viewLoading ? (
           <Panel className="flex-1">
-            <Spinner label="Opening nested archive in memory…" />
+            <Spinner label={t("Opening nested archive in memory…")} />
           </Panel>
         ) : !view ? (
           <Panel className="flex-1">
             <EmptyState
               className="h-full"
               icon={<Eye className="h-5 w-5" />}
-              title="Select a nested archive"
-              description="Choose a candidate on the left to list its entries in memory. Nested archives are never auto-expanded during import."
+              title={t("Select a nested archive")}
+              description={t("Choose a candidate on the left to list its entries in memory. Nested archives are never auto-expanded during import.")}
             />
           </Panel>
         ) : (
@@ -187,24 +188,32 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
             <Panel className="shrink-0">
               <PanelHeader
                 title={view.entry_path}
-                subtitle={`${view.format} · depth ${view.depth} · ${view.entry_count} entries · ${formatBytes(view.total_uncompressed_bytes)} uncompressed`}
+                subtitle={t("{format} · depth {depth} · {count} entries · {size} uncompressed", {
+                  format: view.format,
+                  depth: view.depth,
+                  count: view.entry_count,
+                  size: formatBytes(view.total_uncompressed_bytes),
+                })}
                 icon={<FileArchive className="h-4 w-4" />}
                 actions={
-                  <Badge tone="info" title="Limits applied while reading">
-                    depth ≤ {view.limits.max_nested_depth} · total ≤ {formatBytes(view.limits.max_total_uncompressed)}
+                  <Badge tone="info" title={t("Limits applied while reading")}>
+                    {t("depth ≤ {depth} · total ≤ {size}", {
+                      depth: view.limits.max_nested_depth,
+                      size: formatBytes(view.limits.max_total_uncompressed),
+                    })}
                   </Badge>
                 }
               />
               <div className="border-b border-ink-700/50 px-4 py-2 text-[11.5px] text-slate-500">{view.note}</div>
               <div className="flex flex-wrap items-center gap-2 p-3">
-                <span className="label shrink-0">Preview file</span>
+                <span className="label shrink-0">{t("Preview file")}</span>
                 <select
-                  aria-label="Nested file to preview"
+                  aria-label={t("Nested file to preview")}
                   className="focus-ring h-8 min-w-0 flex-1 rounded-lg border border-ink-600/70 bg-ink-950/80 px-2 text-[12px] text-slate-100"
                   value={filePath}
                   onChange={(e) => setFilePath(e.target.value)}
                 >
-                  <option value="">Select a regular file…</option>
+                  <option value="">{t("Select a regular file…")}</option>
                   {fileEntries.map((e) => (
                     <option key={e.path} value={e.path}>
                       {e.path} ({formatBytes(e.size)})
@@ -213,7 +222,7 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
                 </select>
                 <Input
                   className="w-[110px] font-mono text-[11.5px]"
-                  aria-label="Maximum bytes to preview"
+                  aria-label={t("Maximum bytes to preview")}
                   value={maxBytes}
                   onChange={(e) => setMaxBytes(e.target.value)}
                   inputMode="numeric"
@@ -225,21 +234,21 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
                   disabled={!filePath}
                   onClick={() => void inspect(view.entry_path, filePath)}
                 >
-                  Preview (≤4 MiB)
+                  {t("Preview (≤4 MiB)")}
                 </Button>
               </div>
             </Panel>
 
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-2">
               <Panel className="flex min-h-0 flex-col">
-                <PanelHeader title="Entries" subtitle={`${view.entries.length} listed`} />
+                <PanelHeader title={t("Entries")} subtitle={t("{count} listed", { count: view.entries.length })} />
                 <div className="min-h-0 flex-1 overflow-auto">
                   <table className="w-full text-[12px]">
                     <thead className="sticky top-0 bg-ink-900/95 text-left text-[10.5px] uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="px-3 py-2 font-medium">Path</th>
-                        <th className="px-3 py-2 font-medium">Kind</th>
-                        <th className="px-3 py-2 text-right font-medium">Size</th>
+                        <th className="px-3 py-2 font-medium">{t("Path")}</th>
+                        <th className="px-3 py-2 font-medium">{t("Kind")}</th>
+                        <th className="px-3 py-2 text-right font-medium">{t("Size")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -258,7 +267,7 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
                             {e.path}
                             {e.is_nested_archive ? (
                               <Badge tone="warning" className="ml-1.5">
-                                nested
+                                {t("nested")}
                               </Badge>
                             ) : null}
                           </td>
@@ -275,11 +284,11 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
 
               <Panel className="flex min-h-0 flex-col">
                 <PanelHeader
-                  title="File preview"
+                  title={t("File preview")}
                   subtitle={
                     view.file
-                      ? `${view.file.path} · ${view.file.returned_bytes} of ${formatBytes(view.file.size)}${view.file.truncated ? " (truncated)" : ""}${view.file.valid_utf8 ? "" : " · invalid UTF-8 (lossy)"}`
-                      : "Select a file entry to preview"
+                      ? `${t("{path} · {returned} of {size}", { path: view.file.path, returned: view.file.returned_bytes, size: formatBytes(view.file.size) })}${view.file.truncated ? t(" (truncated)") : ""}${view.file.valid_utf8 ? "" : t(" · invalid UTF-8 (lossy)")}`
+                      : t("Select a file entry to preview")
                   }
                 />
                 <div className="min-h-0 flex-1 overflow-auto">
@@ -288,8 +297,8 @@ export default function Nested({ activeBundleId, bundles, navigate }: PageProps)
                   ) : (
                     <EmptyState
                       icon={<Eye className="h-5 w-5" />}
-                      title="No file preview"
-                      description="Choose a regular file above or click a file row, then press Preview. Content is read in memory, bounded by the byte limit."
+                      title={t("No file preview")}
+                      description={t("Choose a regular file above or click a file row, then press Preview. Content is read in memory, bounded by the byte limit.")}
                     />
                   )}
                 </div>

@@ -3,6 +3,7 @@ import { BookOpen, Play, Plus, Save, Trash2 } from "lucide-react";
 import type { PageProps } from "../App";
 import { deleteNotebook, errorMessage, listNotebooks, runNotebook, saveNotebook } from "../lib/api";
 import { formatNumber, formatUtc } from "../lib/format";
+import { useI18n, type Translate } from "../lib/i18n";
 import {
   EVENT_KINDS,
   SEVERITIES,
@@ -127,15 +128,22 @@ function buildQuery(form: FormState): NotebookQuery {
   return query;
 }
 
-function describeQuery(query: NotebookQuery): string {
+function describeQuery(query: NotebookQuery, t: Translate): string {
   const parts: string[] = [];
-  if (query.search) parts.push(`search "${query.search.query}"${query.search.regex ? " (regex)" : ""}`);
-  if (query.timeline) parts.push("timeline filter");
-  if (query.findings) parts.push("findings filter");
+  if (query.search) {
+    parts.push(
+      query.search.regex
+        ? t('search "{query}" (regex)', { query: query.search.query })
+        : t('search "{query}"', { query: query.search.query }),
+    );
+  }
+  if (query.timeline) parts.push(t("timeline filter"));
+  if (query.findings) parts.push(t("findings filter"));
   return parts.join(" · ");
 }
 
 export default function Notebooks({ activeBundleId, bundles, navigate }: PageProps) {
+  const { t } = useI18n();
   const bundleMeta = bundles.find((b) => b.summary.bundle_id === activeBundleId) ?? null;
   const [notebooks, setNotebooks] = useState<NotebookRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -234,23 +242,25 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
       <div className="flex w-[320px] shrink-0 flex-col gap-3">
         <Panel className="flex min-h-0 flex-1 flex-col">
           <PanelHeader
-            title="Saved notebooks"
-            subtitle={`${notebooks.length} declarative quer${notebooks.length === 1 ? "y" : "ies"} · stored locally`}
+            title={t("Saved notebooks")}
+            subtitle={t("{count} declarative queries · stored locally", { count: notebooks.length })}
             icon={<BookOpen className="h-4 w-4" />}
             actions={
               <Button variant="outline" size="sm" onClick={() => setForm(emptyForm())}>
-                <Plus className="h-3.5 w-3.5" /> New
+                <Plus className="h-3.5 w-3.5" /> {t("New")}
               </Button>
             }
           />
           <div className="min-h-0 flex-1 overflow-auto p-2">
             {loading ? (
-              <Spinner label="Loading notebooks…" />
+              <Spinner label={t("Loading notebooks…")} />
             ) : notebooks.length === 0 ? (
               <EmptyState
                 icon={<BookOpen className="h-5 w-5" />}
-                title="No notebooks yet"
-                description="Create a declarative query (search, timeline and/or findings filters). Notebooks run deterministically; no scripts are executed."
+                title={t("No notebooks yet")}
+                description={t(
+                  "Create a declarative query (search, timeline and/or findings filters). Notebooks run deterministically; no scripts are executed.",
+                )}
               />
             ) : (
               <ul className="space-y-1.5">
@@ -263,12 +273,12 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
                     >
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-slate-200">{n.name}</span>
-                        {form.id === n.id ? <Badge tone="info">editing</Badge> : null}
+                        {form.id === n.id ? <Badge tone="info">{t("editing")}</Badge> : null}
                       </div>
                       {n.description ? (
                         <div className="mt-0.5 truncate text-[11.5px] text-slate-500">{n.description}</div>
                       ) : null}
-                      <div className="mt-1 truncate text-[11px] text-slate-500">{describeQuery(n.query)}</div>
+                      <div className="mt-1 truncate text-[11px] text-slate-500">{describeQuery(n.query, t)}</div>
                     </button>
                     <div className="mt-2 flex items-center gap-1.5">
                       <Button
@@ -276,13 +286,13 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
                         size="sm"
                         loading={runningId === n.id}
                         disabled={!activeBundleId}
-                        title={activeBundleId ? "Run against the active bundle" : "Select an active bundle first"}
+                        title={activeBundleId ? t("Run against the active bundle") : t("Select an active bundle first")}
                         onClick={() => void run(n)}
                       >
-                        <Play className="h-3.5 w-3.5" /> Run
+                        <Play className="h-3.5 w-3.5" /> {t("Run")}
                       </Button>
                       <Button variant="ghost" size="sm" className="ml-auto text-rose-300" onClick={() => void remove(n)}>
-                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                        <Trash2 className="h-3.5 w-3.5" /> {t("Delete")}
                       </Button>
                     </div>
                   </li>
@@ -294,44 +304,50 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
 
         <Panel className="p-3">
           <div className="grid grid-cols-2 gap-2.5">
-            <Field label="Max search hits">
+            <Field label={t("Max search hits")}>
               <Input value={maxHits} onChange={(e) => setMaxHits(e.target.value)} inputMode="numeric" />
             </Field>
-            <Field label="Max timeline events">
+            <Field label={t("Max timeline events")}>
               <Input value={maxEvents} onChange={(e) => setMaxEvents(e.target.value)} inputMode="numeric" />
             </Field>
           </div>
           <p className="mt-2 text-[11.5px] text-slate-500">
             {bundleMeta
-              ? `Runs against the active bundle: ${bundleMeta.summary.title}.`
-              : "Select an active bundle in the header to run notebooks."}
+              ? t("Runs against the active bundle: {title}.", { title: bundleMeta.summary.title })
+              : t("Select an active bundle in the header to run notebooks.")}
           </p>
         </Panel>
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-auto">
-        {error ? <Banner tone="error" title="Notebook error">{error}</Banner> : null}
+        {error ? <Banner tone="error" title={t("Notebook error")}>{error}</Banner> : null}
 
         <Panel className="shrink-0">
           <PanelHeader
-            title={form.id ? `Edit notebook${selectedNotebook ? `: ${selectedNotebook.name}` : ""}` : "New notebook"}
-            subtitle="Declarative sections only — no scripts, no network, no uploads"
+            title={
+              form.id
+                ? selectedNotebook
+                  ? t("Edit notebook: {name}", { name: selectedNotebook.name })
+                  : t("Edit notebook")
+                : t("New notebook")
+            }
+            subtitle={t("Declarative sections only — no scripts, no network, no uploads")}
             actions={
               <Button variant="primary" size="sm" loading={saving} onClick={() => void save()}>
-                <Save className="h-3.5 w-3.5" /> {form.id ? "Save changes" : "Create notebook"}
+                <Save className="h-3.5 w-3.5" /> {form.id ? t("Save changes") : t("Create notebook")}
               </Button>
             }
           />
           <div className="space-y-3 p-4">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <Field label="Name (unique, ≤120 chars)">
+              <Field label={t("Name (unique, ≤120 chars)")}>
                 <Input value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="errors-in-logs" />
               </Field>
-              <Field label="Description (optional, ≤500 chars)">
+              <Field label={t("Description (optional, ≤500 chars)")}>
                 <Input
                   value={form.description}
                   onChange={(e) => update("description", e.target.value)}
-                  placeholder="What this notebook looks for"
+                  placeholder={t("What this notebook looks for")}
                 />
               </Field>
             </div>
@@ -340,23 +356,23 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
               <Checkbox
                 checked={form.searchEnabled}
                 onChange={(v) => update("searchEnabled", v)}
-                label="Content search"
-                description="Literal or regex search across archive entries (streaming, binary files skipped)."
+                label={t("Content search")}
+                description={t("Literal or regex search across archive entries (streaming, binary files skipped).")}
               />
               {form.searchEnabled ? (
                 <div className="mt-2 space-y-2.5 pl-2">
-                  <Field label="Query">
+                  <Field label={t("Query")}>
                     <Input value={form.searchQuery} onChange={(e) => update("searchQuery", e.target.value)} placeholder="connection refused" />
                   </Field>
                   <div className="flex flex-wrap gap-4">
-                    <Checkbox checked={form.regex} onChange={(v) => update("regex", v)} label="Regular expression" />
-                    <Checkbox checked={form.caseSensitive} onChange={(v) => update("caseSensitive", v)} label="Case sensitive" />
+                    <Checkbox checked={form.regex} onChange={(v) => update("regex", v)} label={t("Regular expression")} />
+                    <Checkbox checked={form.caseSensitive} onChange={(v) => update("caseSensitive", v)} label={t("Case sensitive")} />
                   </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <Field label="Path filter (optional)">
+                    <Field label={t("Path filter (optional)")}>
                       <Input value={form.pathFilter} onChange={(e) => update("pathFilter", e.target.value)} placeholder="var/log" />
                     </Field>
-                    <Field label="Extensions (comma-separated, optional)">
+                    <Field label={t("Extensions (comma-separated, optional)")}>
                       <Input value={form.extensions} onChange={(e) => update("extensions", e.target.value)} placeholder=".log, .conf" />
                     </Field>
                   </div>
@@ -368,21 +384,21 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
               <Checkbox
                 checked={form.timelineEnabled}
                 onChange={(v) => update("timelineEnabled", v)}
-                label="Timeline filter"
-                description="Events are filtered by kind, severity, text and/or source; undated events stay separate."
+                label={t("Timeline filter")}
+                description={t("Events are filtered by kind, severity, text and/or source; undated events stay separate.")}
               />
               {form.timelineEnabled ? (
                 <div className="mt-2 grid grid-cols-1 gap-3 pl-2 md:grid-cols-2">
-                  <Field label="Kinds (comma-separated)" hint={`Allowed: ${EVENT_KINDS.join(", ")}`}>
+                  <Field label={t("Kinds (comma-separated)")} hint={t("Allowed: {values}", { values: EVENT_KINDS.join(", ") })}>
                     <Input value={form.kinds} onChange={(e) => update("kinds", e.target.value)} placeholder="error, warning" />
                   </Field>
-                  <Field label="Severities (comma-separated)" hint={`Allowed: ${SEVERITIES.join(", ")}`}>
+                  <Field label={t("Severities (comma-separated)")} hint={t("Allowed: {values}", { values: SEVERITIES.join(", ") })}>
                     <Input value={form.severities} onChange={(e) => update("severities", e.target.value)} placeholder="error, critical" />
                   </Field>
-                  <Field label="Message/component text contains">
+                  <Field label={t("Message/component text contains")}>
                     <Input value={form.text} onChange={(e) => update("text", e.target.value)} placeholder="timeout" />
                   </Field>
-                  <Field label="Source path contains">
+                  <Field label={t("Source path contains")}>
                     <Input value={form.source} onChange={(e) => update("source", e.target.value)} placeholder="var/log" />
                   </Field>
                 </div>
@@ -393,20 +409,20 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
               <Checkbox
                 checked={form.findingsEnabled}
                 onChange={(v) => update("findingsEnabled", v)}
-                label="Findings filter"
-                description="Rule findings filtered by minimum severity and/or exact category."
+                label={t("Findings filter")}
+                description={t("Rule findings filtered by minimum severity and/or exact category.")}
               />
               {form.findingsEnabled ? (
                 <div className="mt-2 grid grid-cols-1 gap-3 pl-2 md:grid-cols-2">
-                  <Field label="Minimum severity" hint="Keeps findings at least this severe (critical is most severe).">
+                  <Field label={t("Minimum severity")} hint={t("Keeps findings at least this severe (critical is most severe).")}>
                     <Select value={form.minSeverity} onChange={(e) => update("minSeverity", e.target.value)}>
-                      <option value="">Any severity</option>
+                      <option value="">{t("Any severity")}</option>
                       {SEVERITIES.map((s) => (
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </Select>
                   </Field>
-                  <Field label="Category (exact, case-insensitive)">
+                  <Field label={t("Category (exact, case-insensitive)")}>
                     <Input value={form.category} onChange={(e) => update("category", e.target.value)} placeholder="network" />
                   </Field>
                 </div>
@@ -417,14 +433,14 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
 
         {runningId ? (
           <Panel>
-            <Spinner label="Running notebook against the active bundle…" />
+            <Spinner label={t("Running notebook against the active bundle…")} />
           </Panel>
         ) : null}
 
         {result ? (
           <>
             {result.notes.length > 0 ? (
-              <Banner tone="info" title="Notes">
+              <Banner tone="info" title={t("Notes")}>
                 <ul className="list-disc space-y-0.5 pl-4">
                   {result.notes.map((n, i) => (
                     <li key={i}>{n}</li>
@@ -436,18 +452,28 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
             {result.search ? (
               <Panel>
                 <PanelHeader
-                  title="Search hits"
-                  subtitle={`${result.search.hits.length} hit(s) · ${formatNumber(result.search.files_scanned)} files scanned${result.search.truncated ? " · truncated" : ""}`}
+                  title={t("Search hits")}
+                  subtitle={
+                    result.search.truncated
+                      ? t("{hits} hit(s) · {files} files scanned · truncated", {
+                          hits: result.search.hits.length,
+                          files: formatNumber(result.search.files_scanned),
+                        })
+                      : t("{hits} hit(s) · {files} files scanned", {
+                          hits: result.search.hits.length,
+                          files: formatNumber(result.search.files_scanned),
+                        })
+                  }
                 />
                 <div className="max-h-[300px] overflow-auto">
                   {result.search.hits.length === 0 ? (
-                    <div className="px-3 py-4 text-[12px] text-slate-500">No matching lines.</div>
+                    <div className="px-3 py-4 text-[12px] text-slate-500">{t("No matching lines.")}</div>
                   ) : (
                     <table className="w-full text-[12px]">
                       <thead className="sticky top-0 bg-ink-900/95 text-left text-[10.5px] uppercase tracking-wide text-slate-500">
                         <tr>
-                          <th className="px-3 py-2 font-medium">Location</th>
-                          <th className="px-3 py-2 font-medium">Line</th>
+                          <th className="px-3 py-2 font-medium">{t("Location")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Line")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -469,21 +495,33 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
             {result.timeline ? (
               <Panel>
                 <PanelHeader
-                  title="Timeline events"
-                  subtitle={`${result.timeline.entries.length} dated of ${formatNumber(result.timeline.matched_dated)} matched · ${result.timeline.undated.length} undated${result.timeline.truncated ? " · truncated" : ""}`}
+                  title={t("Timeline events")}
+                  subtitle={
+                    result.timeline.truncated
+                      ? t("{shown} dated of {matched} matched · {undated} undated · truncated", {
+                          shown: result.timeline.entries.length,
+                          matched: formatNumber(result.timeline.matched_dated),
+                          undated: result.timeline.undated.length,
+                        })
+                      : t("{shown} dated of {matched} matched · {undated} undated", {
+                          shown: result.timeline.entries.length,
+                          matched: formatNumber(result.timeline.matched_dated),
+                          undated: result.timeline.undated.length,
+                        })
+                  }
                 />
                 <div className="max-h-[300px] overflow-auto">
                   {result.timeline.entries.length === 0 ? (
-                    <div className="px-3 py-4 text-[12px] text-slate-500">No dated events match this filter.</div>
+                    <div className="px-3 py-4 text-[12px] text-slate-500">{t("No dated events match this filter.")}</div>
                   ) : (
                     <table className="w-full text-[12px]">
                       <thead className="sticky top-0 bg-ink-900/95 text-left text-[10.5px] uppercase tracking-wide text-slate-500">
                         <tr>
-                          <th className="px-3 py-2 font-medium">UTC time</th>
-                          <th className="px-3 py-2 font-medium">Kind</th>
-                          <th className="px-3 py-2 font-medium">Severity</th>
-                          <th className="px-3 py-2 font-medium">Message</th>
-                          <th className="px-3 py-2 font-medium">Source</th>
+                          <th className="px-3 py-2 font-medium">{t("UTC time")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Kind")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Severity")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Message")}</th>
+                          <th className="px-3 py-2 font-medium">{t("Source")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -505,7 +543,9 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
                 </div>
                 {result.timeline.undated.length > 0 ? (
                   <div className="border-t border-ink-700/60 px-3 py-2 text-[11.5px] text-slate-500">
-                    {result.timeline.undated.length} undated event(s) matched and are kept separate from the UTC axis.
+                    {t("{count} undated event(s) matched and are kept separate from the UTC axis.", {
+                      count: result.timeline.undated.length,
+                    })}
                   </div>
                 ) : null}
               </Panel>
@@ -514,12 +554,14 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
             {result.findings ? (
               <Panel>
                 <PanelHeader
-                  title="Findings"
-                  subtitle={`${result.findings.length} match(es) · all findings are Inferred signals — verify against evidence`}
+                  title={t("Findings")}
+                  subtitle={t("{count} match(es) · all findings are Inferred signals — verify against evidence", {
+                    count: result.findings.length,
+                  })}
                 />
                 <div className="max-h-[300px] overflow-auto p-2.5">
                   {result.findings.length === 0 ? (
-                    <div className="px-2 py-4 text-[12px] text-slate-500">No findings match this filter.</div>
+                    <div className="px-2 py-4 text-[12px] text-slate-500">{t("No findings match this filter.")}</div>
                   ) : (
                     <ul className="space-y-1.5">
                       {result.findings.map((f) => (
@@ -539,10 +581,13 @@ export default function Notebooks({ activeBundleId, bundles, navigate }: PagePro
             ) : null}
 
             <div className="text-[11.5px] text-slate-500">
-              Notebook “{result.notebook_name}” ran against {result.bundle_title} — deterministic, local only.{" "}
+              {t("Notebook “{notebook}” ran against {bundle} — deterministic, local only.", {
+                notebook: result.notebook_name,
+                bundle: result.bundle_title,
+              })}{" "}
               {!bundleMeta ? (
                 <Button variant="ghost" size="sm" onClick={() => navigate("import")}>
-                  Import a bundle
+                  {t("Import a bundle")}
                 </Button>
               ) : null}
             </div>

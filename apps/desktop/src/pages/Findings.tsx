@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { PageProps } from "../App";
 import { errorMessage, getBundle } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { cn, formatNumber } from "../lib/format";
 import type { DiagnosticBundle, DiagnosticFinding } from "../types";
 import { SeverityBadge, TrustBadge } from "../components/badges";
@@ -23,6 +24,7 @@ function severityRank(s: string): number {
 }
 
 export default function Findings({ activeBundleId, bundles, navigate }: PageProps) {
+  const { t } = useI18n();
   const bundleMeta = bundles.find((b) => b.summary.bundle_id === activeBundleId) ?? null;
   const [bundle, setBundle] = useState<DiagnosticBundle | null>(null);
   const [loading, setLoading] = useState(false);
@@ -101,11 +103,11 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
           <EmptyState
             className="h-full"
             icon={<ShieldAlert className="h-5 w-5" />}
-            title="No bundle selected"
-            description="Import a bundle to see deterministic rule findings derived from its evidence."
+            title={t("No bundle selected")}
+            description={t("Import a bundle to see deterministic rule findings derived from its evidence.")}
             action={
               <Button variant="primary" onClick={() => navigate("import")}>
-                Import a bundle
+                {t("Import a bundle")}
               </Button>
             }
           />
@@ -129,21 +131,21 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
             <Filter className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <Input
               className="h-8 pl-8 text-[12px]"
-              placeholder="Filter findings by rule, title, description…"
+              placeholder={t("Filter findings by rule, title, description…")}
               value={textFilter}
               onChange={(e) => setTextFilter(e.target.value)}
             />
           </div>
-          <Select className="h-8 w-[150px]" value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value)} aria-label="Severity filter">
-            <option value="all">All severities</option>
+          <Select className="h-8 w-[150px]" value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value)} aria-label={t("Severity filter")}>
+            <option value="all">{t("All severities")}</option>
             {severities.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
             ))}
           </Select>
-          <Select className="h-8 w-[170px]" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="Category filter">
-            <option value="all">All categories</option>
+          <Select className="h-8 w-[170px]" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label={t("Category filter")}>
+            <option value="all">{t("All categories")}</option>
             {categories.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -151,42 +153,47 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
             ))}
           </Select>
           <div className="ml-auto flex items-center gap-1.5">
-            <Badge tone="danger">{counts.critical} critical</Badge>
-            <Badge tone="danger">{counts.error} error</Badge>
-            <Badge tone="warning">{counts.warning} warning</Badge>
-            <Badge tone="info">{counts.info} info</Badge>
+            <Badge tone="danger">{t("{count} critical", { count: counts.critical })}</Badge>
+            <Badge tone="danger">{t("{count} error", { count: counts.error })}</Badge>
+            <Badge tone="warning">{t("{count} warning", { count: counts.warning })}</Badge>
+            <Badge tone="info">{t("{count} info", { count: counts.info })}</Badge>
           </div>
         </div>
       </div>
 
       {error ? (
         <div className="p-3">
-          <Banner tone="error" title="Could not load findings">
+          <Banner tone="error" title={t("Could not load findings")}>
             {error}
           </Banner>
         </div>
       ) : null}
 
       {loading && !bundle ? (
-        <Spinner label="Loading findings…" />
+        <Spinner label={t("Loading findings…")} />
       ) : !bundle ? (
-        <EmptyState icon={<ShieldAlert className="h-5 w-5" />} title="Nothing loaded" />
+        <EmptyState icon={<ShieldAlert className="h-5 w-5" />} title={t("Nothing loaded")} />
       ) : (
         <div className="flex min-h-0 flex-1">
           {/* List */}
           <div className="flex w-[400px] shrink-0 flex-col border-r border-ink-700/60">
             <div className="shrink-0 border-b border-ink-700/50 px-3 py-2 text-[11.5px] text-slate-500">
-              {filtered.length} of {findings.length} finding(s) · {bundle.metadata.adapter_id} v{bundle.metadata.adapter_version}
+              {t("{shown} of {total} finding(s) · {adapter} v{version}", {
+                shown: filtered.length,
+                total: findings.length,
+                adapter: bundle.metadata.adapter_id,
+                version: bundle.metadata.adapter_version,
+              })}
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
               {filtered.length === 0 ? (
                 <EmptyState
                   icon={<ShieldCheck className="h-5 w-5" />}
-                  title={findings.length === 0 ? "No findings triggered" : "No findings match the filter"}
+                  title={findings.length === 0 ? t("No findings triggered") : t("No findings match the filter")}
                   description={
                     findings.length === 0
-                      ? "None of the deterministic rules fired for this bundle. Absence of findings is not proof of health — review the timeline and explorer for context."
-                      : "Adjust the severity, category or text filter."
+                      ? t("None of the deterministic rules fired for this bundle. Absence of findings is not proof of health — review the timeline and explorer for context.")
+                      : t("Adjust the severity, category or text filter.")
                   }
                 />
               ) : (
@@ -219,7 +226,7 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
             </div>
             {bundle.source.notes.length > 0 || bundle.metadata.limitations.length > 0 ? (
               <div className="max-h-[32%] shrink-0 overflow-auto border-t border-ink-700/60 bg-ink-950/40 p-3 text-[11px] text-slate-500">
-                <div className="label mb-1">Adapter notes &amp; limitations</div>
+                <div className="label mb-1">{t("Adapter notes & limitations")}</div>
                 <ul className="list-disc space-y-1 pl-4">
                   {bundle.source.notes.map((n, i) => (
                     <li key={`n-${i}`}>{n}</li>
@@ -244,23 +251,24 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
                     <span className="font-mono text-[11px] text-slate-500">{selected.id}</span>
                   </div>
                   <h2 className="mt-2 text-[19px] font-semibold tracking-tight text-slate-50">{selected.title}</h2>
-                  <div className="mt-1 font-mono text-[11.5px] text-slate-500">rule: {selected.rule_id}</div>
+                  <div className="mt-1 font-mono text-[11.5px] text-slate-500">{t("rule: {ruleId}", { ruleId: selected.rule_id })}</div>
                 </div>
 
-                <Banner tone="info" title="Inferred signal — not proven root cause">
-                  Findings are produced by deterministic rules over parsed evidence. They are always marked{" "}
-                  <strong>Inferred</strong> and must be verified against the raw evidence locations below before acting.
+                <Banner tone="info" title={t("Inferred signal — not proven root cause")}>
+                  {t("Findings are produced by deterministic rules over parsed evidence. They are always marked ")}
+                  <strong>{t("Inferred")}</strong>
+                  {t(" and must be verified against the raw evidence locations below before acting.")}
                 </Banner>
 
                 <Panel className="p-4">
-                  <div className="label mb-2">Description</div>
+                  <div className="label mb-2">{t("Description")}</div>
                   <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-200">{selected.description}</p>
                 </Panel>
 
                 {selected.recommendation ? (
                   <Panel className="p-4">
                     <div className="label mb-2 flex items-center gap-1.5">
-                      <Wrench className="h-3.5 w-3.5 text-harbor" /> Recommended next step
+                      <Wrench className="h-3.5 w-3.5 text-harbor" /> {t("Recommended next step")}
                     </div>
                     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-200">{selected.recommendation}</p>
                   </Panel>
@@ -268,10 +276,10 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
 
                 <Panel>
                   <div className="flex items-center gap-2 border-b border-ink-700/60 px-4 py-2.5 text-[12.5px] font-semibold text-slate-200">
-                    <FileSearch className="h-3.5 w-3.5 text-harbor" /> Evidence ({selected.evidence.length})
+                    <FileSearch className="h-3.5 w-3.5 text-harbor" /> {t("Evidence ({count})", { count: selected.evidence.length })}
                   </div>
                   {selected.evidence.length === 0 ? (
-                    <div className="px-4 py-3 text-[12px] text-slate-500">No evidence references recorded for this finding.</div>
+                    <div className="px-4 py-3 text-[12px] text-slate-500">{t("No evidence references recorded for this finding.")}</div>
                   ) : (
                     <div className="divide-y divide-ink-700/40">
                       {selected.evidence.map((ev, i) => (
@@ -283,12 +291,12 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
                               {ev.column !== undefined ? <span className="text-slate-500">:{ev.column}</span> : null}
                             </div>
                             {ev.byte_offset !== undefined ? (
-                              <div className="mt-0.5 font-mono text-[10.5px] text-slate-500">byte offset {formatNumber(ev.byte_offset)}</div>
+                              <div className="mt-0.5 font-mono text-[10.5px] text-slate-500">{t("byte offset {offset}", { offset: formatNumber(ev.byte_offset) })}</div>
                             ) : null}
                             {ev.note ? <div className="mt-0.5 text-[11.5px] text-slate-400">{ev.note}</div> : null}
                           </div>
                           <Button size="sm" variant="outline" onClick={() => openEvidence(ev.source_path, ev.line)}>
-                            <ExternalLink className="h-3.5 w-3.5" /> View evidence
+                            <ExternalLink className="h-3.5 w-3.5" /> {t("View evidence")}
                           </Button>
                         </div>
                       ))}
@@ -298,16 +306,15 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
 
                 <div className="flex items-start gap-2 rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2.5 text-[11.5px] text-slate-500">
                   <AlertTriangle className="mt-0.5 mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-                  Recommendations are static guidance from the rule definition. DiagHarbor never runs remediation
-                  commands or modifies the affected system.
+                  {t("Recommendations are static guidance from the rule definition. DiagHarbor never runs remediation commands or modifies the affected system.")}
                 </div>
               </div>
             ) : (
               <EmptyState
                 className="h-full"
                 icon={<ShieldCheck className="h-5 w-5" />}
-                title="Select a finding"
-                description="Choose a finding on the left to read its description, recommendation and evidence locations."
+                title={t("Select a finding")}
+                description={t("Choose a finding on the left to read its description, recommendation and evidence locations.")}
               />
             )}
           </div>

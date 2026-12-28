@@ -1,0 +1,45 @@
+﻿/** Chinese strings for the nested page. Keyed by the English source string. */
+export const nestedZh: Record<string, string> = {
+  "No bundle selected": "未选择诊断包",
+  "Import a bundle to find nested archives. Nested archives are listed by name only and are never expanded automatically.":
+    "导入诊断包以查找嵌套归档。嵌套归档仅按名称列出，绝不会自动展开。",
+  "Import a bundle": "导入诊断包",
+  "Nested archives": "嵌套归档",
+  "{title} · {count} candidate(s)": "{title} · {count} 个候选项",
+  "Scanning entries…": "正在扫描条目…",
+  "No nested archive candidates": "没有嵌套归档候选项",
+  "No entry in this bundle looks like a nested ZIP, 7z, TAR, TAR.GZ or TAR.XZ archive.":
+    "此诊断包中没有条目看起来是嵌套的 ZIP、7z、TAR、TAR.GZ 或 TAR.XZ 归档。",
+  "Inspection budgets": "检查预算",
+  "Max depth (1–4)": "最大深度（1–4）",
+  "Max total (MiB, ≤2048)": "最大总量（MiB，≤2048）",
+  "Applied when an entry is opened. The nested archive is parsed in memory only; nothing is extracted to disk, and the same name, symlink, size and compression-ratio checks as the top-level reader apply.":
+    "在打开条目时生效。嵌套归档仅在内存中解析，不会向磁盘提取任何内容，并适用与顶层读取器相同的名称、符号链接、大小和压缩比检查。",
+  "Nested archive error": "嵌套归档错误",
+  "Opening nested archive in memory…": "正在内存中打开嵌套归档…",
+  "Select a nested archive": "选择嵌套归档",
+  "Choose a candidate on the left to list its entries in memory. Nested archives are never auto-expanded during import.":
+    "请在左侧选择一个候选项，以在内存中列出其条目。导入期间嵌套归档绝不会自动展开。",
+  "{format} · depth {depth} · {count} entries · {size} uncompressed": "{format} · 深度 {depth} · {count} 个条目 · 解压后 {size}",
+  "Limits applied while reading": "读取时应用的限制",
+  "depth ≤ {depth} · total ≤ {size}": "深度 ≤ {depth} · 总量 ≤ {size}",
+  "Preview file": "预览文件",
+  "Nested file to preview": "要预览的嵌套文件",
+  "Select a regular file…": "选择普通文件…",
+  "Maximum bytes to preview": "最大预览字节数",
+  "Preview (≤4 MiB)": "预览（≤4 MiB）",
+  Entries: "条目",
+  "{count} listed": "已列出 {count} 项",
+  Path: "路径",
+  Kind: "类型",
+  Size: "大小",
+  nested: "嵌套",
+  "File preview": "文件预览",
+  "{path} · {returned} of {size}": "{path} · {returned} / {size}",
+  " (truncated)": "（已截断）",
+  " · invalid UTF-8 (lossy)": " · 无效 UTF-8（有损）",
+  "Select a file entry to preview": "选择文件条目以预览",
+  "No file preview": "无文件预览",
+  "Choose a regular file above or click a file row, then press Preview. Content is read in memory, bounded by the byte limit.":
+    "请在上方选择一个普通文件或点击文件行，然后点击“预览”。内容在内存中读取，并受字节上限限制。",
+};
