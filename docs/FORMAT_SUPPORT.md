@@ -66,7 +66,7 @@ Registry order: `sosreport` → `supportconfig` → `replicated` → `devdiag` �
 | ReproPack | `repropack` | beta | `repropack.json` `schema_version` = `1` | `repropack.json` with `schema_version`, `command.argv`, `result.exit_code` |
 | Generic Archive | `generic` | stable | any ZIP/TAR/TAR.GZ/TAR.XZ/7z/directory | Always matches at confidence 0.1 as fallback |
 
-Adapter versions are reported separately from upstream format versions. `adapter_version` is the DiagHarbor crate version (`0.4.1`); `source.detected_version` is the upstream schema version when the adapter declares one.
+Adapter versions are reported separately from upstream format versions. `adapter_version` is the DiagHarbor crate version (`0.4.2`); `source.detected_version` is the upstream schema version when the adapter declares one.
 
 ### SOSReport (`sosreport/sos`)
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Anchor,
   Archive,
@@ -20,18 +20,20 @@ import { cn } from "./lib/format";
 import { LANGUAGES, useI18n, type Language } from "./lib/i18n";
 import type { AppInfo, PageId, StoredBundle } from "./types";
 import { Badge, Banner, Button, Select, Spinner } from "./components/ui";
-import Dashboard from "./pages/Dashboard";
-import ImportPage from "./pages/ImportPage";
-import Explorer from "./pages/Explorer";
-import TimelinePage from "./pages/TimelinePage";
-import Compare from "./pages/Compare";
-import Findings from "./pages/Findings";
-import Nested from "./pages/Nested";
-import Merge from "./pages/Merge";
-import Notebooks from "./pages/Notebooks";
-import Reports from "./pages/Reports";
-import Evidence from "./pages/Evidence";
-import Settings from "./pages/Settings";
+
+// Pages are code-split so the initial window only loads the dashboard and shell.
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const ImportPage = lazy(() => import("./pages/ImportPage"));
+const Explorer = lazy(() => import("./pages/Explorer"));
+const TimelinePage = lazy(() => import("./pages/TimelinePage"));
+const Compare = lazy(() => import("./pages/Compare"));
+const Findings = lazy(() => import("./pages/Findings"));
+const Nested = lazy(() => import("./pages/Nested"));
+const Merge = lazy(() => import("./pages/Merge"));
+const Notebooks = lazy(() => import("./pages/Notebooks"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Evidence = lazy(() => import("./pages/Evidence"));
+const Settings = lazy(() => import("./pages/Settings"));
 
 export interface ExplorerTarget {
   path: string;
@@ -322,18 +324,20 @@ export default function App() {
         </header>
 
         <main className="min-h-0 flex-1 overflow-hidden">
-          {page === "dashboard" ? <Dashboard {...pageProps} /> : null}
-          {page === "import" ? <ImportPage {...pageProps} /> : null}
-          {page === "explorer" ? <Explorer {...pageProps} /> : null}
-          {page === "timeline" ? <TimelinePage {...pageProps} /> : null}
-          {page === "compare" ? <Compare {...pageProps} /> : null}
-          {page === "findings" ? <Findings {...pageProps} /> : null}
-          {page === "nested" ? <Nested {...pageProps} /> : null}
-          {page === "merge" ? <Merge {...pageProps} /> : null}
-          {page === "notebooks" ? <Notebooks {...pageProps} /> : null}
-          {page === "reports" ? <Reports {...pageProps} /> : null}
-          {page === "evidence" ? <Evidence {...pageProps} /> : null}
-          {page === "settings" ? <Settings {...pageProps} /> : null}
+          <Suspense fallback={<Spinner label={t("Loading…")} />}>
+            {page === "dashboard" ? <Dashboard {...pageProps} /> : null}
+            {page === "import" ? <ImportPage {...pageProps} /> : null}
+            {page === "explorer" ? <Explorer {...pageProps} /> : null}
+            {page === "timeline" ? <TimelinePage {...pageProps} /> : null}
+            {page === "compare" ? <Compare {...pageProps} /> : null}
+            {page === "findings" ? <Findings {...pageProps} /> : null}
+            {page === "nested" ? <Nested {...pageProps} /> : null}
+            {page === "merge" ? <Merge {...pageProps} /> : null}
+            {page === "notebooks" ? <Notebooks {...pageProps} /> : null}
+            {page === "reports" ? <Reports {...pageProps} /> : null}
+            {page === "evidence" ? <Evidence {...pageProps} /> : null}
+            {page === "settings" ? <Settings {...pageProps} /> : null}
+          </Suspense>
         </main>
       </div>
     </div>

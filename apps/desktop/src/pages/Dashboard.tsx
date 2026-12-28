@@ -273,10 +273,10 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                       <th className="px-4 py-2 font-medium">{t("Bundle")}</th>
                       <th className="px-3 py-2 font-medium">{t("Adapter")}</th>
                       <th className="px-3 py-2 font-medium">{t("Status")}</th>
-                      <th className="px-3 py-2 text-right font-medium">{t("Events")}</th>
-                      <th className="px-3 py-2 text-right font-medium">{t("Findings")}</th>
-                      <th className="px-3 py-2 text-right font-medium">{t("Files")}</th>
-                      <th className="px-3 py-2 font-medium">{t("Imported")}</th>
+                      <th className="whitespace-nowrap px-3 py-2 text-right font-medium">{t("Events")}</th>
+                      <th className="whitespace-nowrap px-3 py-2 text-right font-medium">{t("Findings")}</th>
+                      <th className="whitespace-nowrap px-3 py-2 text-right font-medium">{t("Files")}</th>
+                      <th className="whitespace-nowrap px-3 py-2 font-medium">{t("Imported")}</th>
                       <th className="px-4 py-2 text-right font-medium">{t("Actions")}</th>
                     </tr>
                   </thead>
@@ -319,7 +319,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                               <AuthenticityBadge status={s.authenticity} />
                             </div>
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-slate-300">
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-slate-300">
                             {formatNumber(s.event_count)}
                             {s.error_count > 0 ? (
                               <div className="text-[10.5px] text-rose-300/90">
@@ -327,7 +327,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                               </div>
                             ) : null}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-slate-300">
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-slate-300">
                             {formatNumber(s.finding_count)}
                             {s.critical_finding_count > 0 ? (
                               <div className="text-[10.5px] text-rose-300/90">
@@ -335,7 +335,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                               </div>
                             ) : null}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-slate-300">
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-slate-300">
                             {formatNumber(s.file_count)}
                             <div className="text-[10.5px] text-slate-500">{formatBytes(s.total_uncompressed_bytes)}</div>
                           </td>
@@ -405,7 +405,7 @@ export default function Dashboard({ bundles, activeBundleId, setActiveBundleId, 
                         <span className="text-[12.5px] text-slate-200">{a.name}</span>
                       </div>
                       <Badge tone={a.status === "stable" ? "success" : a.status === "beta" ? "warning" : "outline"}>
-                        {a.status}
+                        {t(a.status)}
                       </Badge>
                     </div>
                     <div className="mt-1 text-[11.5px] text-slate-500">{a.supported_versions.join(" · ")}</div>

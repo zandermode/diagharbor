@@ -133,6 +133,38 @@ async function waitForText(needle, timeoutMs = 30_000) {
   throw new Error(`timed out waiting for text ${JSON.stringify(needle)}; last body text:\n${last.slice(0, 800)}`);
 }
 
+async function waitForAnyText(needles, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = "";
+  while (Date.now() < deadline) {
+    try {
+      last = await bodyText();
+      if (needles.some((needle) => last.includes(needle))) return last;
+    } catch {
+      // page may still be navigating/booting
+    }
+    await sleep(250);
+  }
+  throw new Error(`timed out waiting for any of ${JSON.stringify(needles)}; last body text:\n${last.slice(0, 800)}`);
+}
+
+async function setLanguage(code) {
+  // The app picks its initial language from localStorage or navigator.language,
+  // so on a zh-CN machine it boots in Chinese. Drive the sidebar <select> like a
+  // user would so the rest of this English-keyed smoke test is deterministic.
+  await request("POST", `/session/${sessionId}/execute/sync`, {
+    script: `
+      const select = document.querySelector("aside select");
+      if (!select) return false;
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value").set;
+      setter.call(select, arguments[0]);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    `,
+    args: [code],
+  });
+}
+
 async function findElement(using, value) {
   const element = await request("POST", `/session/${sessionId}/element`, { using, value });
   const key = "element-6066-11e4-a52e-4f735466cecf";
@@ -180,9 +212,14 @@ async function run() {
   sessionId = await createSession();
   log(`session: ${sessionId}`);
 
-  const boot = await waitForText("Dashboard", 30_000);
+  let boot = await waitForAnyText(["Dashboard", "仪表盘"], 30_000);
   if (boot.includes("Desktop backend not connected")) {
     throw new Error("desktop backend failed to connect during boot");
+  }
+  if (!boot.includes("Dashboard")) {
+    await setLanguage("en");
+    boot = await waitForText("Dashboard", 15_000);
+    log("switched UI to English for the smoke test");
   }
   if (!boot.includes("Local only")) throw new Error("expected local-only privacy badge in sidebar");
   log("dashboard loaded");

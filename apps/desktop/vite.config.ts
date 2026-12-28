@@ -16,5 +16,16 @@ export default defineConfig({
     target: "es2022",
     sourcemap: false,
     outDir: "dist",
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) return "react";
+          if (id.includes("@tauri-apps")) return "tauri";
+          if (id.includes("lucide-react")) return "icons";
+          return undefined;
+        },
+      },
+    },
   },
 });

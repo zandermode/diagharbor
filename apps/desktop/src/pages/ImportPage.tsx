@@ -395,7 +395,7 @@ export default function ImportPage({ refreshBundles, navigate, setActiveBundleId
                         <span className="text-[12.5px] font-medium text-slate-200">{a.name}</span>
                       </div>
                       <Badge tone={a.status === "stable" ? "success" : a.status === "beta" ? "warning" : "outline"}>
-                        {a.status}
+                        {t(a.status)}
                       </Badge>
                     </div>
                     <div className="mt-1.5 text-[11.5px] text-slate-400">

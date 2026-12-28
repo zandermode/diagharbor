@@ -12,7 +12,7 @@ DiagHarbor 是一个通用、与格式无关、隐私优先的支持包（suppor
 
 它不是日志查看器，也不是监控工具，而是面向支持工程师、SRE、平台团队和事件响应人员的证据工作台，用于处理来自客户、现场工程师和生产主机的诊断包。
 
-> 状态：**v0.4.1 — 简体中文文档与语言包。** 桌面端内置可切换的简体中文界面（侧边栏与设置页可随时切换 English / 简体中文，语言偏好保存在本地）；README 提供独立的[英文版](README.md)与中文版。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> 状态：**v0.4.2 — 前端代码分割与界面优化。** 桌面端内置可切换的简体中文界面（侧边栏与设置页可随时切换 English / 简体中文，语言偏好保存在本地）；README 提供独立的[英文版](README.md)与中文版。v0.4.x 还包括：页面按需加载（首屏从单个约 559 kB 的包降至约 116 kB 应用代码 + React）、仪表盘表格换行修复、适配器与证据状态徽章中文化。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -246,7 +246,7 @@ npm run tauri build -- --bundles nsis
 输出：
 
 - 可执行文件：`apps\desktop\src-tauri\target\release\diagharbor-desktop.exe`
-- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.4.1_x64-setup.exe`
+- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.4.2_x64-setup.exe`
 
 安装包使用按用户安装模式（`currentUser`），标识符为 `dev.diagharbor.workbench`。
 

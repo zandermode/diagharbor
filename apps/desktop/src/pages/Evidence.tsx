@@ -302,7 +302,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                   <Badge tone="outline">{t("schema {version}", { version: manifest.schema_version })}</Badge>
                   <Badge tone="outline">{t("generated {date}", { date: formatDateTime(manifest.generated_at) })}</Badge>
                   <Badge tone="outline">{t("{count} files", { count: manifest.files.length })}</Badge>
-                  <Badge tone="warning" title={t("A manifest alone does not authenticate the origin")}>{manifest.authenticity.status}</Badge>
+                  <Badge tone="warning" title={t("A manifest alone does not authenticate the origin")}>{t(manifest.authenticity.status)}</Badge>
                 </div>
                 <p className="mt-2 text-[11.5px] text-slate-500">{manifest.authenticity.statement}</p>
                 <div className="mt-2 max-h-[220px] overflow-auto rounded border border-ink-800/70">
@@ -630,7 +630,7 @@ export default function Evidence({ activeBundleId, bundles, navigate }: PageProp
                 <div className="flex flex-wrap items-center gap-2">
                   <KeyRound className="h-4 w-4 text-harbor" />
                   <span className="text-[12.5px] font-semibold text-slate-200">{t("Signature check")}</span>
-                  <Badge tone={signatureTone(report.signature.status)}>{report.signature.status}</Badge>
+                  <Badge tone={signatureTone(report.signature.status)}>{t(report.signature.status)}</Badge>
                   <Badge tone="outline">{report.signature.algorithm}</Badge>
                   {report.signature.key_id ? <Badge tone="outline">{t("key id")} {report.signature.key_id}</Badge> : null}
                   {report.signature.trusted_key_match === true ? (

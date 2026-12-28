@@ -2,6 +2,25 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] — 2026-12-28
+
+Frontend performance and UI polish.
+
+### Changed
+
+- **Code-split desktop pages** — all 12 pages are loaded with `React.lazy` behind a `Suspense` fallback in `App.tsx`, and Vite now splits vendor code into `react`, `tauri` and `icons` chunks. The initial window previously loaded one 558.70 kB (162.50 kB gzip) bundle; it now loads `index` 116.25 kB (43.02 kB gzip) + `react` 223.19 kB (69.24 kB gzip) + `icons` 23.77 kB (7.92 kB gzip) + the 12.74 kB dashboard chunk, with the remaining pages fetched on demand. The Vite ">500 kB chunk" warning is gone.
+- Version bumped to **0.4.2**; `adapter_version` in bundle metadata is `0.4.2`.
+
+### Fixed
+
+- **Dashboard bundle table wrapping** — numeric columns (events, findings, files) and headers now use `whitespace-nowrap`, so Chinese labels such as `6 个错误` no longer wrap vertically in narrow windows.
+- **Remaining untranslated status badges** — adapter `stable`/`beta` statuses on the Dashboard and Import pages and manifest/signature statuses on the Evidence page (`signed_trusted`, `valid`, `invalid`, `key_mismatch`, `malformed`) now pass through the Chinese dictionary.
+
+### Known limitations (0.4.2)
+
+- Code-splitting reduces the initial load, not the total size of all chunks; page chunks are fetched the first time each page is opened.
+- Backend (Rust) error messages, bundle-derived data and CLI output remain English (unchanged from 0.4.0).
+
 ## [0.4.1] — 2026-12-28
 
 Professional bilingual GitHub documentation.
@@ -181,7 +200,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/zandermode/diagharbor/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/zandermode/diagharbor/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/zandermode/diagharbor/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/zandermode/diagharbor/compare/v0.2.0...v0.3.0
