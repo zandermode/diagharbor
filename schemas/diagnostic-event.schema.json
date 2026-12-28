@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://diagharbor.dev/schemas/diagnostic-event.schema.json",
+  "title": "DiagHarbor Diagnostic Event",
+  "description": "A single event extracted from a log source. Timestamps without an explicit timezone keep timestamp_utc unset.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "timezone",
+    "timestamp_precision",
+    "kind",
+    "severity",
+    "message",
+    "fields",
+    "evidence",
+    "trust_state"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "timestamp_utc": { "type": "string", "format": "date-time" },
+    "timestamp_raw": { "type": "string" },
+    "timezone": { "enum": ["utc", "offset", "unspecified"] },
+    "tz_offset_minutes": { "type": "integer", "minimum": -840, "maximum": 840 },
+    "timestamp_precision": {
+      "enum": ["seconds", "milliseconds", "microseconds", "nanoseconds", "unknown"]
+    },
+    "kind": {
+      "enum": ["error", "warning", "info", "debug", "system", "network", "security", "process", "service"]
+    },
+    "severity": { "enum": ["critical", "error", "warning", "info", "debug", "unknown"] },
+    "message": { "type": "string" },
+    "component": { "type": "string" },
+    "fields": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "evidence": { "$ref": "#/$defs/evidenceRef" },
+    "trust_state": { "enum": ["observed", "inferred", "unknown"] }
+  },
+  "$defs": {
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_path"],
+      "properties": {
+        "source_path": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "byte_offset": { "type": "integer", "minimum": 0 },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

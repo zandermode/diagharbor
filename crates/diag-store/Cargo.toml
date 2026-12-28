@@ -1,0 +1,23 @@
+[package]
+name = "diag-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Local SQLite storage for DiagHarbor bundles, reports and settings."
+
+[dependencies]
+chrono.workspace = true
+diag-core.workspace = true
+diag-notebook.workspace = true
+hex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

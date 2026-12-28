@@ -1,0 +1,38 @@
+[package]
+name = "diag-harbor-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+diag-archive = { path = "../crates/diag-archive" }
+diag-parser = { path = "../crates/diag-parser" }
+diag-redact = { path = "../crates/diag-redact" }
+
+[[bin]]
+name = "fuzz_archive"
+path = "fuzz_targets/fuzz_archive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_parser"
+path = "fuzz_targets/fuzz_parser.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_redact"
+path = "fuzz_targets/fuzz_redact.rs"
+test = false
+doc = false
+bench = false
+
+# Detached from the root workspace: cargo-fuzz builds with its own flags.
+[workspace]

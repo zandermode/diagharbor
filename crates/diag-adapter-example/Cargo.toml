@@ -1,0 +1,22 @@
+[package]
+name = "diag-adapter-example"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Reference third-party adapter for DiagHarbor's Adapter SDK (toy AcmeDiag capsule format)."
+publish = false
+
+[dependencies]
+chrono.workspace = true
+diag-adapters.workspace = true
+diag-archive.workspace = true
+diag-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true

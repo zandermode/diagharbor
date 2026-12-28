@@ -1,0 +1,30 @@
+[package]
+name = "diag-adapter-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Sandboxed WebAssembly plugin runtime for third-party DiagHarbor adapters."
+
+[dependencies]
+chrono.workspace = true
+diag-adapters.workspace = true
+diag-archive.workspace = true
+diag-core.workspace = true
+diag-evidence.workspace = true
+diag-schema.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+# `portable-dispatch` selects wasmi's loop-based interpreter backend, which
+# does not rely on LLVM tail-call optimization and therefore cannot grow the
+# host stack on long-running guest code in debug builds.
+wasmi = { version = "2.0.6", default-features = false, features = ["std", "validate", "deterministic", "portable-dispatch"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+wat = "1.264"
+zip.workspace = true

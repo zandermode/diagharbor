@@ -1,0 +1,241 @@
+# Testing
+
+DiagHarbor is verified with unit tests, cross-crate integration tests, adversarial archive fixtures, end-to-end pipeline tests, property-based tests, sandboxed WASM plugin tests and (optionally) public upstream sample bundles. **All committed fixtures are synthetic and generated in code** — no real bundles, customer data or credentials are committed. The upstream validation tests are `#[ignore]`d by default and only read files from a directory you point them at (`DIAGHARBOR_UPSTREAM_BUNDLES_DIR`).
+
+## Commands
+
+```powershell
+# Rust workspace: format, lints, tests
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+# Desktop frontend
+cd apps\desktop
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+The last full run in this environment (Windows 11 x64, Rust 1.100.1) passed: **231 workspace Rust tests** (229 unit/integration + 2 doc tests; 0 failed; 3 env-gated upstream tests ignored by default), clippy with `-D warnings`, `cargo fmt --check`, **5 desktop backend unit tests** with `cargo clippy --all-targets -- -D warnings` in `apps/desktop/src-tauri`, and frontend lint/typecheck/**13 Vitest tests**/build. With `DIAGHARBOR_UPSTREAM_BUNDLES_DIR` set, all 3 upstream public bundle tests also pass (see below). See [Platform verification](#platform-verification) for the Linux container results.
+
+## Rust test inventory
+
+| Crate / suite | Tests | Focus |
+| --- | --- | --- |
+| `diag-core` unit | 5 | `Fact<T>` states, error codes and exit codes, id determinism |
+| `diag-archive` unit | 21 | Format detection, range reads, directory hashing, in-memory nested ZIP/7z/TAR/TAR.GZ/TAR.XZ readers, depth and size limits, 7z hardened reader (limits, traversal, AES-256 content/header decryption, wrong passphrase), AES-encrypted ZIP (AE-1/AE-2) with passphrases, ZipCrypto rejection, portable path encoding |
+| `diag-parser` unit | 25 | Encoding/UTF-16/BOM, timestamp strictness (naive, syslog, `-00:00`), JSON/YAML/TOML/JSONL/ENV, log lines, binary detection |
+| `diag-schema` unit | 7 | Schema validation, version compatibility, invalid documents |
+| `diag-adapters` unit | 19 | Detector/parser tests per adapter (including SUSE supportconfig), unsupported version rejection |
+| `diag-search` unit | 6 | Literal/regex, case, context, filters, truncation, path search |
+| `diag-timeline` unit | 5 | Ordering, undated separation, filters, context windows |
+| `diag-evidence` unit | 10 | Hashing, manifest round-trip, overwrite refusal, verification failure modes, Ed25519 signing, expected-key trust rules, tamper detection, key-file validation, encrypted key files (Argon2id + AES-256-GCM), plugin signature exact bytes |
+| `diag-redact` unit | 8 | Built-in categories, custom rules, whitelist, idempotency, invalid regex |
+| `diag-report` unit | 7 | HTML/Markdown/JSON structure, escaping, CSP, redaction, templates (`standard`/`executive`/`minimal`), branding and accent-colour validation |
+| `diag-store` unit | 9 | Save/list/get/delete bundles, reports, settings, persistence, schema migration (v1 → v3), notebook CRUD/lookup/validation, content-hash source update detection (regular files and directory trees) |
+| `diag-merge` unit | 4 | Cross-host merge ordering, label disambiguation, undated separation, correlation clusters (cross-host flag, window, limits), truncation notes |
+| `diag-notebook` unit | 2 | Declarative query validation, search/timeline/findings filters, bounded hits/events with truncation notes |
+| `diag-cli` unit + integration | 4 + 18 | Every CLI command, `--json`, error codes/exit codes, overwrite and input protection, redaction defaults, `--plugin` loading (unsigned and signed), signed manifest keygen/sign/verify/tamper, passphrase-protected signing keys, AES-encrypted ZIP via `--archive-passphrase-env`, export template/branding flags, merge, notebook round-trip, nested listing and bounded file preview |
+| `diag-adapter-wasm` unit + integration + doc | 3 + 20 + 1 | WASM plugin runtime: identity, ABI, sandbox limits, soft and hard (runner-killed) wall-clock deadlines, IR sanitisation, probe restrictions, signed loading (see below); plus the `diagharbor-plugin-runner` binary (0 tests) |
+| `diag-adapter-example` unit + integration + doc | 1 + 5 + 1 | Reference adapter: detection, parse, unsupported version, registry registration, wrapper directory |
+| `diag-tests` — `archive_security.rs` | 19 | See below |
+| `diag-tests` — `adapters_end_to_end.rs` | 9 | See below |
+| `diag-tests` — `pipeline_end_to_end.rs` | 5 | See below |
+| `diag-tests` — `property_based.rs` | 17 | See below |
+| `diag-tests` — `upstream_public_bundles.rs` | 3 (`#[ignore]`, env-gated) | See below |
+
+### Archive security suite (`crates/diag-tests/tests/archive_security.rs`)
+
+Covers:
+
+- Round-trip reads for ZIP, 7z, TAR, TAR.GZ, TAR.XZ/directory bundles (`read_entry`, `read_range`, `source_hash`)
+- Content-based detection ignoring extensions
+- Empty archives and empty directories
+- Malicious ZIP and TAR names: traversal, absolute, drive/UNC, control characters, NUL
+- Non-portable names (ADS-like `:`, reserved device names, `?*<>"|`, trailing dot/space) are percent-encoded into safe portable keys and read back through the escaped key; encoding is idempotent
+- Duplicate normalised paths
+- Symlinks, hardlinks, FIFOs and device entries: listed but never read (`NotRegularFile`)
+- Entry count, per-entry size and total size limits
+- ZIP deflate bomb, TAR.GZ bomb, TAR.XZ bomb, gzip bomb hidden after a valid TAR, gzip total limit
+- Nested archive depth limit
+- Cooperative cancellation before open and during reads
+- Range length bound
+- Deterministic directory hash and symlink skip
+
+### Adapter end-to-end suite (`crates/diag-tests/tests/adapters_end_to_end.rs`)
+
+- Generic ZIP import: progress stages monotonic, IR validates against schema
+- SOSReport TAR.GZ and TAR.XZ: service, packages, kernel, hostname, manifest path
+- SOSReport with real-world non-portable paths (sysfs `pci0000:00/...`, cgroup names with `\x2d:` and colons, `ahci[0000:00:1f.2]`): imports, keys are percent-encoded with no `:` or `\`, escaped keys are readable
+- SUSE supportconfig TAR.XZ: summary.xml fields, rpm table, systemd list-units, logs, contact details kept raw
+- Replicated Troubleshoot TAR.GZ
+- DevDiag ZIP: `DEVDIAG-PORT_IN_USE` finding `Inferred`, recommendation excludes `kill 1`, ERR-001 `Inferred`
+- ReproPack TAR.GZ: runtime `rustc`, `REPRO-001`, "never executed" limitation, `run.sh` inert
+- Unsupported versions rejected explicitly (DevDiag 0.2, ReproPack schema_version 2 → `UnsupportedFormat`, exit 5)
+- Name-only bundle falls back to generic
+
+### Pipeline end-to-end suite (`crates/diag-tests/tests/pipeline_end_to_end.rs`)
+
+- Import → search → timeline → diff → evidence → reports → store on synthetic bundles
+- Search: literal, case, regex, context, path filter, extension filter, max hits, invalid regex
+- Timeline: UTC/offset dated, naive/syslog undated, range/severity/kind filters, context
+- Diff: files added/removed/modified/unchanged, text line diff, event counts
+- Evidence: manifest write refuses overwrite, verify OK, verify after change fails with mismatches/missing/unexpected, invalid manifest schema
+- Reports: secrets redacted, XSS escaped, no `<script`/`<link`/remote URLs, CSP header; unredacted report proves the secret was present
+- Store: save/list/get/upsert/reports/settings/delete/reopen persistence; originals unchanged
+- Structured parsers (JSON/YAML/TOML/JSONL/ENV without shell expansion) and timestamp rules
+- Redaction idempotency, whitelist, custom rule, bad regex
+- Encoding errors, UTF-16, BOM, binary skip
+
+### WASM plugin suite (`crates/diag-adapter-wasm`)
+
+Fixtures are small WAT modules assembled at test time with the `wat` crate — no binary fixtures are committed.
+
+Unit tests (3): plugin id validation; reserved/malformed `PluginInfo` rejection; UTF-8-safe truncation.
+
+Integration tests (`tests/wasm_plugin.rs`, 20):
+
+- Load identity and wrap as a `DiagnosticAdapter`
+- Detect + parse a bundle; spoofed metadata, source hash, timestamps, evidence and `observed` findings are overwritten or downgraded; authenticity forced to `NotVerified`; schema validated
+- Registry selects the plugin and falls back to Generic for unknown bundles
+- Unsupported version is rejected explicitly (`E_UNSUPPORTED_FORMAT`), not fallen back
+- Modules with host imports are rejected at load
+- Wrong ABI version is rejected
+- Fuel budget is enforced per call (a spinning loop is stopped; `detect` becomes a non-match, `parse` returns `E_LIMIT`)
+- Soft wall-clock deadline is enforced before fuel runs out (`E_LIMIT` mentions the wall-clock deadline; `wall_clock_timeout_ms = 0` falls back to fuel)
+- Runner process executes a normal plugin through `diagharbor-plugin-runner` (`load_with_runner`)
+- Hard wall-clock deadline kills the runner process: a spinning plugin loaded with a generous load deadline and `with_wall_clock_timeout_ms(20)` returns `E_LIMIT` mentioning the wall-clock deadline and that the runner process was killed, well before the fuel budget (50M) could be exhausted
+- Memory limit is enforced (excessive initial memory fails)
+- Output size limit is enforced
+- Probe files must be regular files in the index (traversal, absolute path, missing entry, non-file and too many probes are rejected)
+- Probe reads are bounded and truncation is reported
+- Invalid JSON and schema violations are rejected
+- Malformed detect responses are rejected (non-finite/out-of-range confidence, missing `supported`)
+- Invalid plugin identity is rejected
+- `from_file` reads regular files only and reports missing files as `E_NOT_FOUND`
+- Signed plugin loading requires the matching expected key and exact module bytes (tampered bytes/signature/wrong key rejected)
+- A no-match plugin is reported honestly
+
+### Upstream public bundle suite (`crates/diag-tests/tests/upstream_public_bundles.rs`)
+
+Three `#[ignore]`d tests read public upstream sample bundles from `DIAGHARBOR_UPSTREAM_BUNDLES_DIR` (nothing is downloaded or committed by the tests):
+
+```powershell
+# Example: copies of upstream samples under D:\Temp\diagharbor-bundles
+#   sosreport-cleanertest-2021-08-03-qpkxdid.tar.xz   (sosreport/sos test_data)
+#   support-bundle.tar.gz, missing-version.tar.gz     (replicatedhq/troubleshoot)
+$env:DIAGHARBOR_UPSTREAM_BUNDLES_DIR = 'D:\Temp\diagharbor-bundles'
+cargo test -p diag-tests --test upstream_public_bundles -- --ignored
+```
+
+- `public_sosreport_sample_imports_with_non_portable_paths`: the real 10.6 MB sosreport TAR.XZ (9,421 entries, 7,471 regular files) imports through the `sosreport` adapter, the path list contains no `:` or `\`, sysfs PCI paths are escaped (`sys/devices/pci0000%3A00/...`), and the bundle validates against the schema. This test initially failed on 377 colon entries and 161 backslash entries in sysfs/cgroup paths, which led to the portable path-encoding fix.
+- `public_troubleshoot_samples_import`: Replicated Troubleshoot `support-bundle.tar.gz` and its baseline import through the `replicated` adapter.
+- `public_troubleshoot_missing_version_falls_back_to_generic`: a troubleshoot sample without `version.yaml` falls back to `generic` rather than guessing a version.
+
+Last run in this environment: 3 passed (0 failed), ~136 s in a debug build.
+
+### Property-based suite (`crates/diag-tests/tests/property_based.rs`)
+
+Uses `proptest` 1.12 with 16–512 generated cases per property:
+
+- Path normalisation is safe (no leading `/`, `\`, `//`, `:`, control/NUL, `.`/`..` segments), bounded and idempotent
+- Traversal segments, absolute paths, drive/UNC paths are always rejected
+- Explicit UTC offsets convert to the correct UTC instant with timezone metadata preserved
+- Naive timestamps never become UTC; `-00:00` is treated as unknown; extraction never panics on arbitrary text
+- Redaction is idempotent on arbitrary text; bearer tokens and password assignments never survive
+- Whitelisted values are never redacted
+- Search hits are valid UTF-8 char-boundary ranges with matching line text and limits respected
+- Regex metacharacters in literal queries never fail
+- Diff is reflexive (zero changes against itself) and antisymmetric for additions/deletions and line counts
+- HTML report escapes arbitrary titles (no raw `<script>`, CSP present)
+- Arbitrary bytes never panic in `decode_text`, `parse_log_bytes` or redaction
+
+## Synthetic fixture builders
+
+`crates/diag-tests/src/lib.rs` provides dependency-light builders used across suites:
+
+- `RawZipEntry` / `raw_zip` — writes ZIP files byte-for-byte so malicious names, symlink modes and crafted central directories can be tested
+- `RawTarEntry` / `raw_tar` — manual 512-byte USTAR headers with checksums for traversal, symlink, hardlink, FIFO and device entries
+- `simple_zip`, `deflated_zip`, `gzip_bytes`, `xz_bytes` — valid archives and compression-bomb inputs
+- `sample_entries()` — a small synthetic Linux-like tree (`etc/os-release`, `proc/meminfo`, `var/log/app.log` with three ERROR lines)
+
+CLI tests build their own synthetic bundles with the `zip` crate and invoke the real binary through `env!("CARGO_BIN_EXE_diag-harbor")`.
+
+## Desktop backend tests (standalone workspace)
+
+`apps/desktop/src-tauri` is a separate Cargo workspace. Run `cargo test` there to execute 5 unit tests in `src/lib.rs`:
+
+- `parse_duration_seconds` accepts `s`/`m`/`h` and plain seconds, rejects empty input, `ms` and non-numeric text
+- `resolve_public_key` accepts a hex key or a JSON file with a `public_key` field and rejects files without one
+- `normalize_public_key_hex` and the trusted-key settings prefix validate and round-trip pinned keys
+- `complete_utf8_len` never returns a split multi-byte character boundary
+- `load_plugin_adapter` checks the recorded SHA-256 (rejecting a changed module) and verifies detached plugin signatures (accepting the matching key, rejecting a wrong key or tampered signature)
+
+The 42 Tauri commands themselves are thin wrappers over the core crates (which are covered by the workspace suites); their glue is checked by `cargo clippy --all-targets -- -D warnings` and `cargo check --all-targets`.
+
+## Desktop frontend tests (Vitest)
+
+`npm test` in `apps/desktop` runs 13 Vitest tests in jsdom with the Tauri IPC layer mocked:
+
+- `src/lib/api.test.ts` (5): error mapping (`ApiError`, JSON strings, plain strings), `importBundle` passphrase normalization, `loadPlugin` signature/public-key arguments, signing/verification/trusted-key argument normalization, rejected invokes wrapped in `ApiError`
+- `src/lib/format.test.ts` (4): byte sizes, Windows/POSIX path helpers, hash shortening, labels and line counts
+- `src/pages/Settings.test.tsx` (3): Settings plugin loading requires signature and public key together, forwards both when supplied, and loads unsigned plugins when omitted
+- `src/pages/Merge.test.tsx` (1): Merge pages the 700-event timeline (500 → Show 200 more) and 250 undated events (200 → Show more) instead of hard-capping them
+
+These are component/unit tests with mocked IPC, **not** WebDriver/tauri-driver end-to-end tests of the packaged app.
+
+## Desktop end-to-end test
+
+`apps/desktop/e2e/desktop-e2e.mjs` is a dependency-free Node script that talks W3C WebDriver directly to `tauri-driver`, which drives the real release executable through `msedgedriver`/WebView2.
+
+Requirements (Windows, verified locally):
+
+- `tauri-driver` 2.2.0 on `PATH` (or `TAURI_DRIVER=/path/to/tauri-driver.exe`)
+- `msedgedriver` matching the installed WebView2/Edge version (or `MSEDGEDRIVER=/path/to/msedgedriver.exe`); verified with 159.0.4402.78
+- An **E2E-config** release build: `npm run build:e2e` (= `tauri build --config src-tauri/tauri.e2e.conf.json --no-bundle`). `tauri.e2e.conf.json` is a test-only overlay that adds `"additionalBrowserArgs": "--remote-debugging-port=0"` to the main window; the production `tauri.conf.json` is untouched. Rebuild the normal release (`npm run tauri build`) before shipping.
+- A host where WebView2 accepts remote debugging. On elevated Windows hosts with UAC disabled, WebView2 ≥150 ignores environment/`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` injection, which is why the E2E config sets the argument through Tauri's window configuration instead.
+
+```powershell
+cd apps\desktop
+npm run build:e2e
+$env:MSEDGEDRIVER = 'D:\Temp\diagharbor-driver\bin\msedgedriver.exe'   # optional override
+npm run e2e
+```
+
+What the script does: starts `tauri-driver` (ports 4455/5455), creates a WebDriver session for `diagharbor-desktop.exe` with an isolated temporary `DIAGHARBOR_DATA_DIR`, writes a temporary directory bundle (`etc/os-release` "E2E Linux 1", `etc/hostname`, `var/log/app.log` with three ERROR lines), then through the real UI:
+
+- Dashboard loads and shows "Local only" / "No uploads"
+- Import page imports the directory bundle and shows `Imported`, adapter `generic` and "E2E Linux 1"
+- Findings page shows `ERR-001` marked `Inferred`
+- Explorer lists `hostname` and `os-release`
+- Settings page loads
+- Evidence page loads and mentions the manifest
+
+Last run in this environment: PASS (Windows 11 x64). The script is not run in CI.
+
+## Platform verification
+
+| Platform | Rust workspace (fmt/clippy/test) | Desktop backend | Frontend (lint/typecheck/Vitest/build) | Desktop app / E2E |
+| --- | --- | --- | --- | --- |
+| Windows 11 x64 (Rust 1.100.1, Node 22) | Passed (231 tests + 3 ignored upstream; clippy `-D warnings`; fmt) | Passed (5 tests, clippy `-D warnings`, fmt) | Passed (13 Vitest tests, build) | Release build + WebDriver E2E passed |
+| Linux (Docker `rust:1.100.1-bookworm`, `node:22-bookworm`) | Passed (231 tests + 3 ignored upstream; clippy `-D warnings`; fmt) | Not built in Linux | Passed (lint, typecheck, 13 Vitest tests, Vite build) | Not built (no WebKitGTK/Tauri Linux bundle); no Linux installer |
+| macOS | Not built or tested | Not built | Not built | Not built; no support claim |
+
+The Linux Rust verification is run as:
+
+```powershell
+docker run --rm -v "D:\DiagHarbor:/src" -v dh-linux-target:/tmp/target -w /src -e CARGO_TARGET_DIR=/tmp/target rust:1.100.1-bookworm bash -c 'export PATH=/usr/local/cargo/bin:$PATH; rustup component add rustfmt clippy && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace'
+```
+
+The Linux frontend verification copies `apps/desktop` (excluding `node_modules` and `src-tauri/target`) into `node:22-bookworm` and runs `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`.
+
+## What is not covered yet
+
+- **Real vendor bundles for three adapters**: SOSReport and Replicated Troubleshoot are validated against public upstream samples (above); SUSE supportconfig, DevDiag Capsule and ReproPack still rely on synthetic fixtures modeled on upstream source. Real authorized, redacted vendor bundles are still needed.
+- **Fuzz harnesses run only briefly**: `fuzz/` contains `cargo-fuzz` targets (`fuzz_archive`, `fuzz_parser`, `fuzz_redact`) with its own detached workspace and README. They were smoke-run locally on Windows with nightly Rust + `cargo-fuzz` (2,000 / 3,000 / 77 runs, no crash) and `.github/workflows/fuzz.yml` schedules them weekly (Mondays 03:17 UTC, 60 s per target by default, manual dispatch supported). These short runs are not a substitute for sustained fuzzing; arbitrary-byte `proptest` cases remain the regular coverage. See [fuzz/README.md](../fuzz/README.md).
+- **Desktop E2E scope**: the WebDriver script covers import, Dashboard, Findings, Explorer, Settings and Evidence only; Timeline, Compare, Nested, Merge, Notebooks, Reports and the plugin-loading UI are covered by Vitest component tests and core-crate tests, not E2E. It is not run in CI and needs the E2E-config build, `tauri-driver` and a matching `msedgedriver`.
+- **Desktop command glue** for `check_bundle_updates`, `export_report` templates/branding, `list_nested_archives` / `inspect_nested_archive`, `merge_bundles`, notebook commands, signing/trusted-key commands and encrypted-bundle session passphrases (covered by `cargo clippy`/`cargo check` and core-crate tests, not by desktop integration tests)
+- **macOS and the Linux desktop app**: macOS has not been built or tested at all; the Linux Tauri desktop bundle (WebKitGTK) and installers have not been built. Linux Rust workspace and frontend checks run in containers.
+- **ZipCrypto-encrypted archives** (rejected explicitly by design; AES-encrypted ZIP and 7z have fixtures). Other encrypted containers (RAR, encrypted TAR variants) are unsupported.

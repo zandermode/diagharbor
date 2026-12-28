@@ -1,0 +1,27 @@
+[package]
+name = "diag-evidence"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Evidence integrity manifests and verification for DiagHarbor bundles."
+
+[dependencies]
+aes-gcm.workspace = true
+argon2.workspace = true
+chrono.workspace = true
+diag-archive.workspace = true
+diag-core.workspace = true
+diag-schema.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+rand_core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true

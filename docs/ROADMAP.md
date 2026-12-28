@@ -1,0 +1,115 @@
+# Roadmap
+
+This roadmap tracks independently verifiable work packages. Status legend: **Done** (implemented and covered by tests), **Partial** (implemented with documented gaps), **Planned** (not implemented).
+
+## Phase 0 — Foundation & architecture · Done
+
+- [x] Audit toolchain and workspace layout (Rust workspace, Tauri standalone workspace)
+- [x] Split into small crates with explicit responsibilities
+- [x] Error taxonomy with stable codes and exit codes (`diag-core`)
+- [x] Formatting, clippy and test baseline
+- [x] Architecture and data model documentation
+
+## Phase 1 — Universal Import · Done
+
+- [x] Content-based archive detection: ZIP, 7z, TAR, TAR.GZ, TAR.XZ, directory
+- [x] Streaming, read-only `ArchiveReader` (`entries`, `entry`, `read_entry`, `read_range`, `source_hash`)
+- [x] Name validation: traversal, absolute paths, drive/UNC, control chars, duplicates rejected; non-portable names (ADS-like colons, `< > " | ? *`, reserved device names, trailing dots/spaces) percent-encoded into safe portable keys (real Linux bundles import without weakening path safety)
+- [x] Symlink/hardlink/FIFO/device classification; never followed or read
+- [x] Resource limits: entry count, entry size, total uncompressed, compression ratio, nesting depth, range length
+- [x] Cooperative cancellation (`Arc<AtomicBool>`)
+- [x] Import progress stages (`Opening`, `Detecting`, `Parsing`, `Analyzing`, `Validating`, `Completed`)
+- [x] Adversarial archive test suite (19 tests)
+
+## Phase 2 — Adapter system · Done (three adapters Beta)
+
+- [x] `DiagnosticAdapter` trait and `AdapterRegistry` with confidence selection
+- [x] Explicit unsupported-version rejection (`E_UNSUPPORTED_FORMAT`)
+- [x] Generic Archive fallback with no invented vendor fields
+- [x] SOSReport adapter (`stable`)
+- [x] SUSE supportconfig adapter (`beta`, supportutils 3.x, verified against `openSUSE/supportutils` source)
+- [x] Replicated Troubleshoot Support Bundle adapter (`stable`)
+- [x] DevDiag Capsule adapter (`beta`, capsule schema 0.1)
+- [x] ReproPack adapter (`beta`, schema_version 1)
+- [x] Upstream research and source references in module docs
+- [x] Synthetic fixtures for every adapter; end-to-end adapter tests
+- [x] Adapter SDK documentation and reference adapter crate (`diag-adapter-example`)
+- [x] `AdapterRegistry::register` for third-party adapters
+- [x] Sandboxed WebAssembly plugin runtime (`diag-adapter-wasm`, ABI v1, `wasmi`), CLI `--plugin` / `plugin-sign` / `--plugin-signature` / `--plugin-public-key` loading and desktop plugin loading (Settings page; persisted records re-validated at start-up; optional detached signatures; hard wall-clock deadline in CLI/desktop via helper runner subprocess, soft worker-thread fallback for library embedders)
+
+## Phase 3 — Unified Diagnostic IR · Done
+
+- [x] `DiagnosticBundle` with metadata, source, host, OS, hardware, runtime, packages, services, containers, processes, network, files, logs, events, findings, evidence
+- [x] Provenance (`EvidenceRef`: path, line, column, byte offset, note)
+- [x] `Fact<T>` Observed / Inferred / Unknown separation
+- [x] `TrustState`, `ParseStatus`, `AuthenticityStatus`
+- [x] JSON Schema Draft 2020-12 files and runtime validation
+- [x] Schema version compatibility checks
+- [x] Bundle validation inside the import pipeline
+
+## Phase 4 — Analysis modules · Done
+
+- [x] Unified Explorer backend: file inventory, chunked reads, UTF-8/UTF-16 decoding with error flags, binary hex preview, JSON/YAML/TOML formatting
+- [x] Streaming content/log search (literal, regex, case, context, path/ext filters, max hits) and path search
+- [x] Timeline: UTC normalisation only for explicit zones, raw timestamp preserved, undated kept separate, filters, context windows
+- [x] Bundle diff: system, runtime, packages, services, containers, network, files, log files, event counts, per-source counts, line diffs, `unknown` state, no forced matching
+- [x] Evidence & integrity: SHA-256 manifest, verification report, integrity ≠ authenticity
+- [x] Redaction: 11 built-in categories, custom rules, whitelist, preview, idempotent
+- [x] Report generator: offline HTML (inline CSS, CSP, escaping), Markdown, JSON; optional diff and verification; overwrite/input protection
+- [x] Report templates (`standard` / `executive` / `minimal`) and optional branding (organization, footer, validated accent colour) in core, CLI and desktop Reports page
+- [x] Signed manifests: Ed25519 detached signature over exact manifest bytes, key generation, `verify --signature --public-key`; `signed_trusted` only when integrity passes, signature is valid and the expected key matches (core + CLI + desktop Evidence page for key generation, signing, local pinned trusted keys and verification; local keys, not PKI; optional Argon2id + AES-256-GCM passphrase protection)
+- [x] Bundle merge / cross-host correlation (`diag-merge`): merged UTC timeline, per-host findings, anchor-based correlation clusters, undated events kept separate (core + CLI + desktop Merge page)
+- [x] Local analysis notebooks (`diag-notebook`, store schema v3): declarative saved queries (search, timeline, findings filters) run deterministically against a bundle (core + store + CLI + desktop Notebooks page)
+- [x] Nested archive inspection: in-memory readers for nested ZIP/7z/TAR/TAR.GZ/TAR.XZ with depth/total/size budgets, never extracted (core + CLI `nested` + desktop Nested page)
+- [x] SQLite store for bundles, reports, settings and notebooks (schema v3)
+
+## Phase 5 — CLI · Done
+
+- [x] `diag-harbor --version/--help`
+- [x] `inspect`, `files`, `search`, `timeline`, `diff`, `manifest`, `verify`, `export`, `adapters`, `keygen`, `plugin-sign`, `merge`, `nested`, `notebook` (`add` / `list` / `run` / `delete`)
+- [x] `manifest --sign-key [--signature-out]`, `verify --signature [--public-key]`, `export --template --organization --footer --accent`, global `--archive-passphrase-env`, `--plugin-signature` / `--plugin-public-key`, `keygen` / `manifest --passphrase-env`
+- [x] `--json` for every command; JSON errors on stderr
+- [x] Stable exit codes (2 usage, 3 not found/IO, 4 archive/security/limit, 5 format/parse/schema/adapter, 6 verification, 7 export, 8 database, 10 other, 130 cancelled)
+- [x] Unified stderr logging with `-v`/`-vv`
+- [x] Overwrite and input protection (bundles, manifests, signatures, keys)
+- [x] CLI integration test suite (18 tests)
+
+## Phase 6 — Desktop app, hardening, docs, CI · Done (Windows verified)
+
+- [x] Tauri 2 backend with 42 commands, progress events, cancellation, async heavy commands; 5 backend unit tests
+- [x] React 19 + TypeScript strict + Tailwind UI with 12 pages: Dashboard, Import (optional archive passphrase), Explorer, Timeline, Compare, Findings, Nested (in-memory nested archive inspection), Merge (cross-host timeline and clusters, paged previews), Notebooks (saved deterministic queries), Reports (templates and branding), Evidence (manifest preview/save, key generation, signing, pinned trusted keys and verification), Settings (WASM plugin loading/removal with optional signature verification)
+- [x] Incremental re-import / update detection: source fingerprint (size, mtime and SHA-256 content hash; directory trees hashed over relative path, size and content) stored on import, `check_bundle_updates` reports changed/missing sources and the Dashboard offers re-import in place without duplicating records
+- [x] Injection-safe code viewer and diff viewer
+- [x] Strict CSP, minimal capabilities, sandboxed HTML report preview
+- [x] Icon generation script (pure Node PNG/ICO)
+- [x] Frontend lint, typecheck and production build passing
+- [x] Cross-crate pipeline and security tests
+- [x] Documentation set (README, ARCHITECTURE, DATA_MODEL, FORMAT_SUPPORT, ADAPTER_SDK, SECURITY, TESTING, ROADMAP, CONTRIBUTING, CHANGELOG, LICENSE)
+- [x] GitHub Actions CI (Rust checks, frontend checks, multi-OS builds)
+- [x] Windows NSIS installer build configuration (`npm run tauri build -- --bundles nsis`)
+
+## Future work
+
+### Near term
+
+- [x] **Real-bundle validation** — public upstream sample bundles (sosreport test data, Replicated Troubleshoot support bundles) are downloaded and exercised by env-gated tests in `crates/diag-tests/tests/upstream_public_bundles.rs`; the first real sosreport sample exposed colon/backslash sysfs/cgroup paths, fixed by portable percent-encoding. (Partial — supportconfig, DevDiag and ReproPack still need real authorized, redacted vendor bundles.)
+- [ ] **Promote Beta adapters** — move supportconfig, DevDiag and ReproPack to `stable` once upstream formats are confirmed stable and broader fixtures exist. (Planned)
+- [x] **Property-based tests** — `proptest` suite (`crates/diag-tests/tests/property_based.rs`, 17 tests) for name normalisation, timestamp strictness, redaction idempotency/whitelist, search UTF-8 hit ranges, diff reflexivity/antisymmetry, HTML escaping and arbitrary-byte robustness. (Done)
+- [x] **Fuzz harnesses** — `cargo-fuzz` targets added under `fuzz/` (`fuzz_archive`, `fuzz_parser`, `fuzz_redact`) with a detached workspace and `fuzz/README.md`; `.github/workflows/fuzz.yml` runs them weekly (60 s per target by default) and on manual dispatch. (Partial — smoke-run locally with nightly Rust + `cargo-fuzz` (no crash) plus the short weekly CI schedule; still not a substitute for sustained fuzzing.)
+- [x] **Desktop UI automated tests** — Vitest component/unit tests with mocked Tauri IPC (`npm test`, 13 tests) cover the API layer, format helpers, Settings plugin loading validation and Merge pagination; 5 desktop backend unit tests; `apps/desktop/e2e/desktop-e2e.mjs` drives the real release build through tauri-driver + msedgedriver on Windows (import, Dashboard, Findings, Explorer, Settings, Evidence). (Partial — E2E requires an E2E-config build (`npm run build:e2e`), `tauri-driver` and a matching `msedgedriver`, and is not run in CI.)
+- [x] **Linux and macOS verification** — Linux Rust workspace (fmt, clippy, tests) and desktop frontend (lint, typecheck, Vitest, build) verified in Docker containers (`rust:1.100.1-bookworm`, `node:22-bookworm`). (Partial — Linux Tauri desktop bundle (WebKitGTK) is not built; macOS is not built or tested; no support claim for macOS or Linux desktop installers.)
+
+### Medium term
+
+- [x] **WASM plugin isolation** — runtime-loaded third-party adapters with zero host imports, fresh store per call, fuel/memory/input/output limits, hard 30 s wall-clock deadline in CLI/desktop (helper `diagharbor-plugin-runner` subprocess killed at the deadline; soft worker-thread fallback for library embedders), bounded probe reads, host-side IR sanitisation and schema validation; CLI `--plugin` and desktop Settings page (load/remove, persisted records re-validated at start-up). (Partial — detached Ed25519 plugin signatures can be verified against an expected public key but unsigned plugins are still accepted. See [ADAPTER_SDK.md](ADAPTER_SDK.md#webassembly-plugin-runtime-abi-v1).)
+- [x] **Nested archive inspection** — in-memory readers for nested ZIP/7z/TAR/TAR.GZ/TAR.XZ with explicit depth/total/size budgets and the same name/symlink/ratio checks; CLI `nested` and desktop Nested page list candidates and preview a bounded file. (Done — core + CLI + desktop.)
+- [x] **Encrypted archive support** — AES-encrypted ZIP entries (AE-1/AE-2) and AES-256 encrypted 7z archives (content and headers) decrypted in memory with a passphrase (CLI `--archive-passphrase-env`, desktop Import passphrase kept in session memory), including nested archives. (Partial — ZipCrypto is rejected explicitly because the `zip` crate documents its ZipCrypto decryption as unreviewed and potentially insecure; other encrypted containers (RAR, encrypted TAR variants) are unsupported.)
+- [x] **More adapters** — SUSE `supportconfig` (supportutils 3.x) added as `beta` from upstream source with synthetic fixtures. (Partial — still planned: `journalctl` bundles, Kubernetes `kubectl cluster-info dump`, Docker `docker save` diagnostics, Windows `Get-ComputerInfo`/`msinfo` bundles; each requires upstream verification first.)
+- [x] **Incremental re-import and bundle update detection** — source fingerprint (size, mtime and SHA-256 content hash) stored with each bundle; `check_bundle_updates` reports changed/missing sources; desktop Dashboard offers re-import that replaces the stored bundle in place. (Done — regular files and directory trees content-hashed; desktop-only.)
+- [x] **Report templates and branding** — `standard` / `executive` / `minimal` templates plus optional organization name, footer note and validated accent colour; CSP and offline guarantees unchanged. (Done — core, CLI `export --template --organization --footer --accent`, desktop Reports page.)
+
+### Longer term
+
+- [x] **Signed manifests** — detached Ed25519 signature over the exact manifest bytes, key generation (`keygen`), signing (`manifest --sign-key`), verification (`verify --signature --public-key`); `signed_trusted` only when integrity passes, the signature is valid and the expected public key matches the embedded key. (Partial — the desktop Evidence page previews/saves manifests, generates keys, signs, manages local pinned trusted keys and verifies optional signatures; keys are local files, not PKI; optional Argon2id + AES-256-GCM passphrase protection; a valid signature without a supplied or pinned expected key stays `not_verified`.)
+- [x] **Bundle merge / cross-host correlation** — `diag-merge` merges multiple bundles into one UTC timeline with per-host labels and anchor-based correlation clusters (flagging cross-host groups), without forcing a single origin. (Done — core + CLI `merge` + desktop Merge page.)
+- [x] **Local analysis notebooks** — declarative, deterministic queries (search, timeline, findings filters) saved in the local SQLite store (schema v3) and run against a bundle; no scripts are executed. (Done — core + store + CLI `notebook` + desktop Notebooks page.)

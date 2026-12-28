@@ -1,0 +1,37 @@
+[package]
+name = "diag-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line interface for DiagHarbor (diag-harbor)."
+
+[[bin]]
+name = "diag-harbor"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+clap.workspace = true
+diag-adapter-wasm.workspace = true
+diag-adapters.workspace = true
+diag-archive.workspace = true
+diag-core.workspace = true
+diag-diff.workspace = true
+diag-evidence.workspace = true
+diag-merge.workspace = true
+diag-notebook.workspace = true
+diag-redact.workspace = true
+diag-report.workspace = true
+diag-search.workspace = true
+diag-store.workspace = true
+diag-timeline.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+wat = "1.264"
+zip.workspace = true

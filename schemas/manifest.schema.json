@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://diagharbor.dev/schemas/manifest.schema.json",
+  "title": "DiagHarbor Evidence Manifest",
+  "description": "Integrity manifest for archive members. Hashing proves consistency with this manifest; it does not prove who produced the bundle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "manifest_type",
+    "generated_at",
+    "generator",
+    "bundle",
+    "files",
+    "parser_versions",
+    "authenticity"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "manifest_type": { "const": "diagharbor.evidence_manifest" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "bundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bundle_id",
+        "title",
+        "adapter_id",
+        "adapter_version",
+        "schema_version",
+        "format",
+        "source_file_name",
+        "entry_count",
+        "total_uncompressed_bytes",
+        "archive_format"
+      ],
+      "properties": {
+        "bundle_id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "adapter_id": { "type": "string" },
+        "adapter_version": { "type": "string" },
+        "schema_version": { "type": "string" },
+        "format": { "type": "string" },
+        "source_file_name": { "type": "string" },
+        "source_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "entry_count": { "type": "integer", "minimum": 0 },
+        "total_uncompressed_bytes": { "type": "integer", "minimum": 0 },
+        "archive_format": { "type": "string" }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "kind", "size", "sha256"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["file", "directory", "symlink", "special"] },
+          "size": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "parser_versions": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "authenticity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "statement"],
+      "properties": {
+        "status": { "const": "not_verified" },
+        "statement": { "type": "string" }
+      }
+    }
+  }
+}

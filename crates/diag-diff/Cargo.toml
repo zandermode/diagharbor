@@ -1,0 +1,22 @@
+[package]
+name = "diag-diff"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Structured before/after diagnostic bundle comparison with line-level text diffs."
+
+[dependencies]
+chrono.workspace = true
+diag-archive.workspace = true
+diag-core.workspace = true
+diag-parser.workspace = true
+hex.workspace = true
+serde.workspace = true
+sha2.workspace = true
+similar.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

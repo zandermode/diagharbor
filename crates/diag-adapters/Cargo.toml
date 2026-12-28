@@ -1,0 +1,23 @@
+[package]
+name = "diag-adapters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Format adapters, detection registry and import orchestration for DiagHarbor."
+
+[dependencies]
+chrono.workspace = true
+diag-archive.workspace = true
+diag-core.workspace = true
+diag-parser.workspace = true
+diag-schema.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

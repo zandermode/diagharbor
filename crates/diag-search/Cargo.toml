@@ -1,0 +1,18 @@
+[package]
+name = "diag-search"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Bounded, streaming full-text and path search across archive entries."
+
+[dependencies]
+diag-archive.workspace = true
+diag-core.workspace = true
+regex.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://diagharbor.dev/schemas/diagnostic-finding.schema.json",
+  "title": "DiagHarbor Diagnostic Finding",
+  "description": "A rule-derived conclusion. Findings are inferred and must cite their evidence; they are never observed facts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "rule_id",
+    "title",
+    "description",
+    "severity",
+    "category",
+    "trust_state",
+    "evidence"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "rule_id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "severity": { "enum": ["critical", "error", "warning", "info", "debug", "unknown"] },
+    "category": { "type": "string" },
+    "trust_state": { "enum": ["inferred", "unknown"] },
+    "evidence": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/evidenceRef" }
+    },
+    "recommendation": { "type": "string" }
+  },
+  "$defs": {
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_path"],
+      "properties": {
+        "source_path": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "byte_offset": { "type": "integer", "minimum": 0 },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

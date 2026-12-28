@@ -1,0 +1,17 @@
+/target
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+/apps/desktop/node_modules
+/apps/desktop/dist
+/apps/desktop/src-tauri/target
+/apps/desktop/src-tauri/gen
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+Thumbs.db
+*.log
+!fixtures/**/*.log
+.env
+.env.*

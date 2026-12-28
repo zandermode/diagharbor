@@ -1,0 +1,18 @@
+[package]
+name = "diag-report"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Offline HTML, Markdown and JSON report generation for DiagHarbor."
+
+[dependencies]
+chrono.workspace = true
+diag-core.workspace = true
+diag-diff.workspace = true
+diag-evidence.workspace = true
+diag-redact.workspace = true
+serde.workspace = true
+serde_json.workspace = true

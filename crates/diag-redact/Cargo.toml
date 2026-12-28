@@ -1,0 +1,16 @@
+[package]
+name = "diag-redact"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Local-only redaction of secrets and personal data for DiagHarbor exports."
+
+[dependencies]
+diag-core.workspace = true
+hex.workspace = true
+regex.workspace = true
+serde.workspace = true
+sha2.workspace = true

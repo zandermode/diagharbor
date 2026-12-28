@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-ink-950 text-slate-200 font-sans text-[13px] leading-relaxed;
+    background-image:
+      radial-gradient(1100px 520px at 12% -10%, rgba(56, 189, 248, 0.08), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(52, 211, 153, 0.05), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: rgba(56, 189, 248, 0.3);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #24374f transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: #24374f;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: #33496a;
+    background-clip: content-box;
+  }
+
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-xl border border-ink-700/70 bg-ink-850/80 shadow-panel;
+  }
+
+  .panel-header {
+    @apply flex items-center justify-between gap-3 border-b border-ink-700/60 px-4 py-3;
+  }
+
+  .label {
+    @apply text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500;
+  }
+
+  .mono {
+    @apply font-mono text-[12px];
+  }
+
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-harbor/60 focus-visible:ring-offset-1 focus-visible:ring-offset-ink-950;
+  }
+
+  .code-surface {
+    @apply rounded-lg border border-ink-700/70 bg-ink-950/80 font-mono text-[12px] leading-[1.55];
+  }
+
+  .grid-bg {
+    background-image:
+      linear-gradient(rgba(36, 55, 79, 0.22) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(36, 55, 79, 0.22) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+}

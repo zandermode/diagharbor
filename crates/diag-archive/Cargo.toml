@@ -1,0 +1,26 @@
+[package]
+name = "diag-archive"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Hardened, streaming archive reader for ZIP, 7z, TAR, TAR.GZ, TAR.XZ and directories."
+
+[dependencies]
+chrono.workspace = true
+diag-core.workspace = true
+flate2.workspace = true
+hex.workspace = true
+serde.workspace = true
+sevenz-rust2.workspace = true
+sha2.workspace = true
+tar.workspace = true
+thiserror.workspace = true
+xz2.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+sevenz-rust2 = { workspace = true, features = ["compress"] }
+tempfile.workspace = true
