@@ -2,27 +2,17 @@
 
 **Every Diagnostic. One Workbench.**
 
+**English** | [简体中文](README.zh-CN.md)
+
+[![CI](https://github.com/zandermode/diagharbor/actions/workflows/ci.yml/badge.svg)](https://github.com/zandermode/diagharbor/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zandermode/diagharbor?sort=semver)](https://github.com/zandermode/diagharbor/releases)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 DiagHarbor is a universal, format-agnostic, privacy-first support bundle workbench. It imports diagnostic bundles from many sources, normalises them into one epistemic Intermediate Representation (IR), and lets you explore, search, correlate, compare, verify, redact and report on the evidence — **entirely on your own machine**.
 
 It is not a log viewer and not a monitoring tool. It is an evidence workbench for support engineers, SREs, platform teams and incident responders who receive diagnostic bundles from customers, field engineers and production hosts.
 
-> Status: **v0.4.0 — Simplified Chinese (简体中文) language pack and Chinese introduction.** v0.4.0 adds a switchable Simplified Chinese language pack covering the whole desktop UI (sidebar, all 12 pages, badges, dialogs and settings; English remains the default fallback). Since v0.1.0: a sandboxed WebAssembly plugin runtime (`diag-adapter-wasm`, CLI `--plugin`, desktop Settings page) with optional detached plugin signatures, a hard wall-clock deadline enforced by killing a helper runner process in the CLI and desktop app, and persisted desktop plugin records; AES-encrypted ZIP (AE-1/AE-2) and AES-256 encrypted 7z archives (including encrypted headers) with passphrases via CLI `--archive-passphrase-env` and a session-only desktop passphrase; portable percent-encoding of non-portable entry names so real Linux bundles (sosreport, troubleshoot) import; encrypted signing key files (Argon2id + AES-256-GCM) and desktop key generation/signing with a local pinned trusted-key list; content-hash bundle update detection (files and directory trees); report templates and branding; Ed25519 signed manifests; cross-host bundle merge (`diag-merge`); saved analysis notebooks (`diag-notebook`); in-memory nested archive inspection (ZIP/7z/TAR/GZ/XZ); a SUSE `supportconfig` adapter; `proptest` suites; `cargo-fuzz` targets under `fuzz/` with a weekly scheduled CI workflow; Vitest component tests and a WebDriver/tauri-driver end-to-end script for the desktop UI; validation against public upstream sample bundles; Linux desktop `.deb`/`.rpm` packages built in Docker; and GitHub Actions builds/tests on Windows, Linux and macOS (Rust workspace tests, frontend checks, desktop backend tests and app bundles). See [docs/TESTING.md](docs/TESTING.md) for the exact platform verification matrix. Everything described below as implemented is backed by real code and tests; everything not implemented or only partially exposed is listed explicitly under [Not implemented / limitations](#not-implemented--limitations). See [docs/ROADMAP.md](docs/ROADMAP.md).
-
----
-
-## 中文简介
-
-**DiagHarbor（诊断港）** 是一个完全本地运行、隐私优先的通用支持包（support bundle）取证工作台。
-
-它可以从内容而非扩展名识别并流式读取 ZIP / 7z / TAR / TAR.GZ / TAR.XZ 与普通目录，借助可扩展的适配器（SOSReport、SUSE supportconfig、Replicated Troubleshoot、DevDiag、ReproPack 及通用归档回退）将各类诊断包归一化为统一的中间表示（IR），然后提供安全浏览、全文搜索、UTC 时间线、跨主机合并与关联、前后版本对比、基于规则的发现、嵌套归档内存检查、声明式笔记本查询、脱敏预览，以及带 SHA-256 清单与可选 Ed25519 签名校验的离线报告导出。
-
-设计原则：
-
-- **不释放、不执行、不上传**：诊断包只读流式读取，绝不释放到磁盘；导入内容仅作为惰性文本渲染，绝不执行其中脚本；没有任何网络调用、遥测或自动上传。
-- **认知诚实**：每个值和发现都明确标注为 `Observed`（已观测）、`Inferred`（推断）或 `Unknown`（未知）；完整性校验绝不被伪装成真实性证明。
-- **界面支持中文**：桌面端内置简体中文语言包，可在侧边栏或“设置”页随时切换 English / 简体中文，语言偏好保存在本地。
-
-> 说明：桌面端界面已提供完整简体中文语言包；后端返回的 Rust 错误信息、诊断细节以及 CLI 输出仍为英文。
+> Status: **v0.4.1 — Simplified Chinese README, language pack and Chinese introduction.** v0.4.x adds a switchable Simplified Chinese language pack covering the whole desktop UI (sidebar, all 12 pages, badges, dialogs and settings; English remains the default fallback), a dedicated [Chinese README](README.zh-CN.md), and project badges. Since v0.1.0: a sandboxed WebAssembly plugin runtime (`diag-adapter-wasm`, CLI `--plugin`, desktop Settings page) with optional detached plugin signatures, a hard wall-clock deadline enforced by killing a helper runner process in the CLI and desktop app, and persisted desktop plugin records; AES-encrypted ZIP (AE-1/AE-2) and AES-256 encrypted 7z archives (including encrypted headers) with passphrases via CLI `--archive-passphrase-env` and a session-only desktop passphrase; portable percent-encoding of non-portable entry names so real Linux bundles (sosreport, troubleshoot) import; encrypted signing key files (Argon2id + AES-256-GCM) and desktop key generation/signing with a local pinned trusted-key list; content-hash bundle update detection (files and directory trees); report templates and branding; Ed25519 signed manifests; cross-host bundle merge (`diag-merge`); saved analysis notebooks (`diag-notebook`); in-memory nested archive inspection (ZIP/7z/TAR/GZ/XZ); a SUSE `supportconfig` adapter; `proptest` suites; `cargo-fuzz` targets under `fuzz/` with a weekly scheduled CI workflow; Vitest component tests and a WebDriver/tauri-driver end-to-end script for the desktop UI; validation against public upstream sample bundles; Linux desktop `.deb`/`.rpm` packages built in Docker; and GitHub Actions builds/tests on Windows, Linux and macOS (Rust workspace tests, frontend checks, desktop backend tests and app bundles). See [docs/TESTING.md](docs/TESTING.md) for the exact platform verification matrix. Everything described below as implemented is backed by real code and tests; everything not implemented or only partially exposed is listed explicitly under [Not implemented / limitations](#not-implemented--limitations). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
@@ -294,8 +284,8 @@ npm run tauri build -- --bundles nsis
 Outputs:
 
 - Executable: `apps\desktop\src-tauri\target\release\diagharbor-desktop.exe`
-- Installer: `apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.4.0_x64-setup.exe`
-- Linux packages (built in Docker, attached to the GitHub Release): `DiagHarbor_0.4.0_amd64.deb`, `DiagHarbor-0.4.0-1.x86_64.rpm`
+- Installer: `apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.4.1_x64-setup.exe`
+- Linux packages (built in Docker, attached to the GitHub Release): `DiagHarbor_0.4.1_amd64.deb`, `DiagHarbor-0.4.1-1.x86_64.rpm`
 
 The installer uses per-user install mode (`currentUser`) and the identifier `dev.diagharbor.workbench`.
 

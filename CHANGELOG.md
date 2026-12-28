@@ -2,6 +2,21 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] — 2026-12-28
+
+Professional bilingual GitHub documentation.
+
+### Added
+
+- **Separate Chinese README** — new `README.zh-CN.md` (full Simplified Chinese translation of the project overview, feature table, quick start, CLI exit codes, project layout, security highlights, packaging, limitations, documentation and license), linked from the English README.
+- **README language switcher and badges** — `README.md` now starts with `English | 简体中文` links plus CI, latest-release and Apache-2.0 license badges; the inline 中文简介 section was replaced by the dedicated Chinese README.
+- **Bilingual repository description** — GitHub About description now carries both an English and a Chinese one-line summary.
+
+### Changed
+
+- Version bumped to **0.4.1**; `adapter_version` in bundle metadata is `0.4.1`.
+- No application behaviour changed relative to 0.4.0 (documentation and metadata only); the Windows NSIS installer was rebuilt so the embedded version matches.
+
 ## [0.4.0] — 2026-12-28
 
 Chinese language pack and switchable Simplified Chinese desktop UI, plus a Chinese project introduction.
@@ -166,7 +181,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/zandermode/diagharbor/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/zandermode/diagharbor/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/zandermode/diagharbor/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zandermode/diagharbor/compare/v0.1.0...v0.2.0

@@ -1,0 +1,301 @@
+# DiagHarbor（诊断港）
+
+**所有诊断，一个工作台。**
+
+[English](README.md) | **简体中文**
+
+[![CI](https://github.com/zandermode/diagharbor/actions/workflows/ci.yml/badge.svg)](https://github.com/zandermode/diagharbor/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zandermode/diagharbor?sort=semver)](https://github.com/zandermode/diagharbor/releases)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
+DiagHarbor 是一个通用、与格式无关、隐私优先的支持包（support bundle）取证工作台。它可以从多种来源导入诊断包，将其归一化为统一的认知型中间表示（IR），然后对证据进行浏览、搜索、关联、对比、验证、脱敏和报告——**全部在你自己的机器上完成**。
+
+它不是日志查看器，也不是监控工具，而是面向支持工程师、SRE、平台团队和事件响应人员的证据工作台，用于处理来自客户、现场工程师和生产主机的诊断包。
+
+> 状态：**v0.4.1 — 简体中文文档与语言包。** 桌面端内置可切换的简体中文界面（侧边栏与设置页可随时切换 English / 简体中文，语言偏好保存在本地）；README 提供独立的[英文版](README.md)与中文版。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+
+---
+
+## 为什么选择 DiagHarbor
+
+- **与格式无关的导入** — 支持 ZIP、7z、TAR、TAR.GZ、TAR.XZ 与普通目录，按内容而非扩展名识别；AES 加密的 ZIP 条目与 AES-256 加密的 7z 归档（含加密文件头）可使用口令读取（ZipCrypto 仍被明确拒绝）。
+- **适配器体系** — 独立的适配器覆盖 SOSReport、SUSE supportconfig、Replicated Troubleshoot Support Bundle、DevDiag Capsule、ReproPack，以及通用归档（Generic Archive）回退。不受支持的上游版本会被明确拒绝，而不是猜测解析。
+- **认知诚实** — 每个值和发现都标注为 `Observed`（已观测）、`Inferred`（推断）或 `Unknown`（未知）。发现始终为 `Inferred`；完整性绝不被伪装成真实性。
+- **加固的归档读取** — 不释放到磁盘、不跟随符号链接，限制条目数/大小/压缩比/嵌套深度，支持协作式取消。
+- **默认仅本地运行** — 无网络调用、无遥测、不自动上传；桌面端 CSP 阻止所有远程来源。
+- **离线报告** — 独立的 HTML 报告（内联 CSS、严格 CSP、数据转义、无脚本、无外部请求），同时支持 Markdown 与 JSON 导出。
+
+## 功能一览
+
+| 领域 | 已实现的能力 |
+| --- | --- |
+| 通用导入 | 按内容识别 ZIP / 7z / TAR / TAR.GZ / TAR.XZ / 目录；流式读取；进度事件与取消；针对归档炸弹、路径穿越、符号链接、设备、FIFO、重复路径的严格限制；不可移植文件名（`:`、`?`、`*`、保留设备名、尾部点号）通过百分号编码转换为安全键 |
+| 适配器 | SOSReport、SUSE supportconfig（`beta`，supportutils 3.x）、Replicated Troubleshoot、DevDiag Capsule、ReproPack、Generic Archive；基于置信度的适配器注册表选择，并明确拒绝不支持的版本 |
+| 加密归档 | 内存中解密 AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）（CLI `--archive-passphrase-env`，桌面导入口令仅保存在会话内存中）；ZipCrypto 条目被明确拒绝 |
+| 统一 IR | `DiagnosticBundle` 包含元数据、来源、主机、操作系统、硬件、运行时、软件包、服务、容器、进程、网络、文件、日志、事件、发现与证据，均带出处和信任状态；JSON Schema Draft 2020-12 校验 |
+| 资源管理器 | 三栏界面（文件树、安全查看器、元数据）；原始分块查看器（编码错误提示、二进制十六进制预览）；JSON/YAML/TOML 格式化；内容/日志搜索与路径搜索；单文件 SHA-256 |
+| 时间线 | 多日志来源合并后的 UTC 归一化时间线；仅带明确 UTC/数字偏移的时间戳才成为有日期事件；无时区、syslog 与 `-00:00` 时间戳保持无日期并保留原文；类型/严重程度/来源/文本/时间范围筛选；上下文事件 |
+| 诊断包对比 | 系统字段、运行时、软件包、服务、容器、网络、文件、日志文件、事件计数与分来源计数的前后对比；行级文本差异；ADDED / REMOVED / MODIFIED / UNCHANGED / UNKNOWN；文件仅按规范化路径匹配 |
+| 证据与完整性 | SHA-256 清单生成、Schema 校验、文件与诊断包字段验证、明确的“完整性 ≠ 真实性”声明；可选分离式 Ed25519 签名（`keygen`、`manifest --sign-key`、`verify --signature --public-key`），仅在完整性通过、签名有效且预期公钥匹配时升级为 `signed_trusted`；可选口令保护密钥文件（Argon2id + AES-256-GCM）；验证失败 CLI 退出码 6；桌面证据页支持清单预览/保存、密钥生成、签名、本地固定可信公钥与签名验证 |
+| 嵌套归档 | 导入时标记嵌套的 ZIP/7z/TAR/TAR.GZ/TAR.XZ 条目，可按需**在内存中**打开（绝不释放），并设有明确的深度/总量/单文件预算及同样的名称/符号链接/压缩比检查——CLI `nested` 与桌面嵌套页 |
+| 脱敏 | 内置检测器覆盖 API 密钥、访问令牌、密码、JWT、Bearer 令牌、私钥、数据库 URL、邮箱、IP、电话号码与敏感环境变量；自定义正则规则；白名单；脱敏前后预览；原始数据绝不修改 |
+| 报告 | 独立离线 HTML（内联 CSS、`default-src 'none'` CSP）、Markdown 摘要与 JSON 导出；模板 `standard` / `executive` / `minimal`；可选组织名、页脚与校验过的强调色；默认自动脱敏；可选差异与验证章节；拒绝覆盖输入文件或已有输出 |
+| 合并与笔记本 | `diag-merge`：跨诊断包的合并 UTC 时间线、按主机标签、主机摘要与基于锚点的时间关联聚类（标记 `cross_host`）——CLI `merge` 与桌面合并页；`diag-notebook`：声明式、确定性的已保存查询（搜索、时间线、发现筛选——不含脚本），存储于本地 SQLite——CLI `notebook` 与桌面笔记本页 |
+| 桌面应用 | Tauri 2 + React 19 + TypeScript + Tailwind，共 12 个页面：仪表盘（内容哈希源变更检测与原地重新导入）、导入（可选归档口令）、资源管理器、时间线、对比、发现、嵌套归档、合并（分页预览）、笔记本、报告（模板与品牌）、证据（清单、密钥生成、签名、固定可信公钥与签名验证）、设置（语言选择、WASM 插件加载/移除、可选签名验证）——每个视图都调用真实的 Rust 后端；界面支持 English / 简体中文切换 |
+| CLI | `diag-harbor` 提供 `inspect`、`files`、`search`、`timeline`、`diff`、`manifest`、`verify`、`export`、`adapters`、`keygen`、`plugin-sign`、`merge`、`nested`、`notebook`（`add`/`list`/`run`/`delete`）；支持 `--json`；稳定的错误码与退出码 |
+| 可扩展性 | `DiagnosticAdapter` trait、`AdapterRegistry::register`、参考适配器 [`crates/diag-adapter-example`](crates/diag-adapter-example)、通过 `diag-adapter-wasm` 实现的沙箱化 WebAssembly 插件（零宿主导入、内存/燃料/大小限制、硬 30 秒墙钟截止时间、可选分离式 Ed25519 插件签名、宿主侧 IR 净化），详见 [docs/ADAPTER_SDK.md](docs/ADAPTER_SDK.md) |
+
+## 快速开始
+
+### 环境要求
+
+- Rust 1.93+（已在 Windows 11 上使用 Rust 1.100.1 MSVC 工具链测试）
+- Node.js 20+ 与 npm（用于桌面界面）
+- 对应平台的 Tauri 2 依赖（Windows 需要 WebView2）
+
+### 构建并测试核心与 CLI
+
+```powershell
+cargo build --workspace
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+```
+
+CLI 可执行文件位于 `target/debug/diag-harbor`（或 `target/release/diag-harbor`）。
+
+### 使用 CLI
+
+```powershell
+# 诊断包摘要（ZIP、7z、TAR、TAR.GZ、TAR.XZ 或目录）
+diag-harbor inspect C:\bundles\sosreport-host-2026.tar.xz
+
+# 输出完整的统一诊断 IR（JSON）
+diag-harbor inspect --json C:\bundles\sosreport-host-2026.tar.xz
+
+# 列出条目（可筛选）
+diag-harbor files C:\bundles\bundle.zip --path var/log --category log
+
+# 流式内容搜索（支持正则、上下文与筛选）
+diag-harbor search C:\bundles\bundle.zip "connection refused" --regex --context 2 --ext .log
+
+# UTC 时间线；无日期事件单独列出
+diag-harbor timeline C:\bundles\bundle.zip --from 2025-01-01T00:00:00Z --severity error,warning
+
+# 对比两个诊断包（变更前 vs 变更后）
+diag-harbor diff C:\bundles\before.tar.gz C:\bundles\after.tar.gz --json
+
+# 完整性清单（拒绝覆盖）与验证（失败退出码 6）
+diag-harbor manifest C:\bundles\bundle.zip -o C:\evidence\manifest.json
+diag-harbor verify C:\bundles\bundle.zip --manifest C:\evidence\manifest.json
+
+# 签名清单：生成本地 Ed25519 密钥、对清单原始字节签名、用预期公钥验证
+diag-harbor keygen C:\keys\diagharbor.key.json
+diag-harbor manifest C:\bundles\bundle.zip -o C:\evidence\manifest.json --sign-key C:\keys\diagharbor.key.json
+diag-harbor verify C:\bundles\bundle.zip --manifest C:\evidence\manifest.json --signature C:\evidence\manifest.json.sig.json --public-key C:\keys\diagharbor.key.json
+
+# 口令保护的签名密钥（Argon2id + AES-256-GCM），口令从环境变量读取
+$env:DIAG_KEY_PASSPHRASE = "..."
+diag-harbor keygen C:\keys\diagharbor.key.json --passphrase-env DIAG_KEY_PASSPHRASE
+diag-harbor manifest C:\bundles\bundle.zip -o C:\evidence\manifest.json --sign-key C:\keys\diagharbor.key.json --passphrase-env DIAG_KEY_PASSPHRASE
+
+# AES 加密 ZIP 或 7z：口令从环境变量读取，绝不通过命令行参数传递
+$env:DIAG_ARCHIVE_PASSPHRASE = "..."
+diag-harbor --archive-passphrase-env DIAG_ARCHIVE_PASSPHRASE inspect C:\bundles\encrypted.zip
+
+# 默认脱敏的离线 HTML 报告；可选差异与验证章节；模板与品牌信息
+diag-harbor export C:\bundles\bundle.zip --format html -o report.html --diff-with C:\bundles\after.zip --manifest C:\evidence\manifest.json
+diag-harbor export C:\bundles\bundle.zip --format html -o exec.html --template executive --organization "Platform SRE" --footer "Confidential" --accent "#1f6feb"
+
+# 将多个诊断包合并为一条 UTC 时间线，并生成跨主机关联聚类
+diag-harbor merge C:\bundles\web-01.zip C:\bundles\db-01.zip --label web --label db --window 5m
+
+# 在内存中检查嵌套归档（先列出候选，再预览限定大小的文件）
+diag-harbor nested C:\bundles\bundle.zip
+diag-harbor nested C:\bundles\bundle.zip logs/support.tar.gz --file var/log/app.log --max-bytes 8192
+
+# 已保存的确定性笔记本（存储于本地 SQLite 数据库）
+diag-harbor notebook add "errors-last-day" --description "Errors and warnings in logs" --search "error" --ext .log --min-finding-severity error
+diag-harbor notebook list
+diag-harbor notebook run errors-last-day C:\bundles\bundle.zip --max-hits 100
+
+# 加载沙箱化的第三方 WebAssembly 适配器插件（可重复的全局参数）
+diag-harbor --plugin C:\plugins\acme-adapter.wasm inspect C:\bundles\bundle.zip --json
+diag-harbor --plugin C:\plugins\acme-adapter.wasm adapters --json
+
+# 对插件的 .wasm 原始字节签名，并在加载时验证签名
+diag-harbor plugin-sign C:\plugins\acme-adapter.wasm --sign-key C:\keys\diagharbor.key.json
+diag-harbor --plugin C:\plugins\acme-adapter.wasm --plugin-signature C:\plugins\acme-adapter.wasm.sig.json --plugin-public-key C:\keys\diagharbor.key.json adapters --json
+```
+
+笔记本数据库默认位于平台数据目录（Windows 为 `%APPDATA%\dev.diagharbor.workbench\diagharbor.db`），可通过 `--db` 或 `DIAGHARBOR_DB` 覆盖。桌面应用默认将数据库和报告存储在 `%APPDATA%\dev.diagharbor.workbench\`；可设置 `DIAGHARBOR_DATA_DIR` 隔离数据目录（端到端测试使用）。
+
+所有命令都支持 `--json`；错误以 JSON 输出到 stderr，退出码保持稳定：
+
+| 退出码 | 含义 | 错误码 |
+| --- | --- | --- |
+| 0 | 成功 | — |
+| 2 | CLI 用法错误（Clap） | — |
+| 3 | 未找到 / IO | `E_NOT_FOUND`、`E_ENTRY_NOT_FOUND`、`E_IO` |
+| 4 | 无效归档 / 安全违规 / 超出限制 | `E_INVALID_ARCHIVE`、`E_SECURITY`、`E_LIMIT` |
+| 5 | 不支持的格式 / 解析 / Schema / 适配器错误 | `E_UNSUPPORTED_FORMAT`、`E_PARSE`、`E_SCHEMA`、`E_ADAPTER` |
+| 6 | 验证失败 | `E_VERIFICATION` |
+| 7 | 导出被拒绝或失败（如覆盖保护） | `E_EXPORT` |
+| 8 | 数据库错误 | `E_DATABASE` |
+| 10 | 其他 | `E_OTHER` |
+| 130 | 已取消 | `E_CANCELLED` |
+
+### 运行桌面应用
+
+```powershell
+cd apps\desktop
+npm install
+npm run tauri dev        # 开发模式：Vite 运行在 :1420 + Tauri 窗口
+```
+
+构建发布版与 Windows NSIS 安装包：
+
+```powershell
+cd apps\desktop
+npm run tauri build -- --bundles nsis
+```
+
+产物位于 `apps\desktop\src-tauri\target\release\`（可执行文件）与 `apps\desktop\src-tauri\target\release\bundle\nsis\`（安装包）。
+
+### 前端检查
+
+```powershell
+cd apps\desktop
+npm run lint
+npm run typecheck
+npm test          # Vitest 组件/单元测试（模拟 Tauri IPC）
+npm run build
+```
+
+桌面端 WebDriver 端到端测试（Windows，可选——需要 `PATH` 中有 `tauri-driver` 及匹配的 `msedgedriver`）：
+
+```powershell
+cd apps\desktop
+npm run build:e2e     # 使用 src-tauri/tauri.e2e.conf.json 的发布构建（仅测试用远程调试）
+npm run e2e           # node e2e/desktop-e2e.mjs；DIAGHARBOR_APP / MSEDGEDRIVER / TAURI_DRIVER 可覆盖默认值
+```
+
+E2E 配置独立于生产 `tauri.conf.json`，仅用于 `build:e2e`；发布前请重新执行普通发布构建（`npm run tauri build`）。详见 [docs/TESTING.md](docs/TESTING.md#desktop-end-to-end-test)。
+
+## 项目结构
+
+```
+DiagHarbor/
+├── Cargo.toml                     # Rust workspace
+├── LICENSE                        # Apache-2.0
+├── README.md / README.zh-CN.md    # 英文 / 中文说明
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+├── docs/                          # 架构、数据模型、格式支持、适配器 SDK、安全、路线图、测试
+├── schemas/                       # JSON Schema（诊断包、事件、发现、清单）
+├── crates/
+│   ├── diag-core/                 # IR 模型、错误、确定性分析规则
+│   ├── diag-archive/              # 格式识别 + 加固的归档读取器
+│   ├── diag-schema/               # JSON Schema 校验 + 版本兼容
+│   ├── diag-parser/               # 文本解码、时间戳、结构化文档、日志行
+│   ├── diag-adapters/             # 适配器 trait/注册表、导入管线、各适配器
+│   ├── diag-adapter-wasm/         # 沙箱化 WebAssembly 插件运行时（wasmi，ABI v1）
+│   ├── diag-search/               # 流式内容搜索 + 路径搜索
+│   ├── diag-timeline/             # 时间线构建与上下文窗口
+│   ├── diag-diff/                 # 结构化与行级诊断包对比
+│   ├── diag-evidence/             # SHA-256 清单、Ed25519 签名、验证
+│   ├── diag-redact/               # 内置 + 自定义脱敏规则
+│   ├── diag-report/               # 离线 HTML / Markdown / JSON 报告、模板、品牌
+│   ├── diag-store/                # SQLite 持久化（诊断包、报告、设置、笔记本）
+│   ├── diag-merge/                # 跨主机合并与关联聚类
+│   ├── diag-notebook/             # 确定性已保存分析笔记本
+│   ├── diag-cli/                  # `diag-harbor` 命令行接口
+│   ├── diag-tests/                # 跨 crate 安全、适配器与管线测试
+│   └── diag-adapter-example/      # 参考第三方适配器（AcmeDiag 示例格式）
+├── fuzz/                          # cargo-fuzz 目标（独立 workspace；每周 CI 计划）
+├── apps/desktop/                  # Tauri 2 + React + TypeScript 桌面应用（12 个页面）
+└── .github/workflows/             # CI：Rust 检查、前端检查、多系统构建
+```
+
+## 安全要点
+
+- 归档**绝不释放到磁盘**；条目通过经过校验的 `ArchiveReader` 按需读取。嵌套归档仅在明确请求时打开，完全在内存中进行，并受深度/总量/大小预算限制。
+- 打开时即拒绝路径穿越、绝对路径、盘符/UNC 路径、控制字符和规范化后的重复路径。真实 Linux 诊断包中的不可移植名称（sysfs PCI 地址/ cgroup 名称中的冒号、`< > " | ? *`、尾部点号/空格、Windows 保留设备名）会通过百分号编码转换为安全键，而不是中止导入；规范化路径中绝不含冒号、反斜杠或保留设备名。
+- 符号链接、硬链接、FIFO 与设备会被列出，但绝不跟随或打开（`E_SECURITY` / `NotRegularFile`）。
+- 默认限制：50,000 个条目、单条目 128 MiB、解压总量 1 GiB、超过 1 MiB 时压缩比 100:1、嵌套深度 2。测试中使用更严格的限制。
+- 导入内容是不可信文本。查看器仅渲染 React 文本节点；报告 HTML 转义所有源自诊断包的值（包括品牌字段）；桌面应用使用严格 CSP，HTML 报告预览运行在 `sandbox=""` iframe 中。
+- 脱敏是安全网而非保证——导出前请务必预览。SHA-256 完整性校验只证明内部一致性，**不**证明真实性或来源。只有完整性通过、Ed25519 签名对清单原始字节有效且你提供的预期公钥匹配时，签名清单才会达到 `signed_trusted`；本地密钥文件不是 PKI。密钥默认不加密，可选 Argon2id + AES-256-GCM 口令保护；口令从环境变量或桌面输入框读取，绝不写入磁盘。
+- 加密归档：AES 加密 ZIP 条目（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）在内存中解密。ZipCrypto 加密的 ZIP 条目被明确拒绝（`zip` crate 将其解密标注为未经审查且可能不安全）。其他加密容器（RAR、加密 TAR 变体）不支持。桌面归档口令仅在当前应用会话的内存中保留。
+- WebAssembly 适配器插件（`--plugin` / 桌面设置页）运行在 `wasmi` 沙箱中：零宿主导入、每次调用全新存储、64 MiB 内存上限、确定性燃料预算、30 秒墙钟截止时间、受限的输入/输出/探测读取，以及宿主侧 IR 净化（发现强制为 `Inferred`，真实性强制为 `NotVerified`，并通过 Schema 校验）。在 CLI 与桌面应用中，每次插件调用运行于辅助子进程，**到达截止时间即被终止**（硬抢占）；未提供 runner 的库嵌入者保留软性工作线程截止时间。分离式 Ed25519 插件签名可对照预期公钥验证；未签名插件仍被接受。桌面加载的插件以“路径 + SHA-256 + 可选签名信息”持久化，并在启动时重新校验。
+
+完整说明见 [docs/SECURITY.md](docs/SECURITY.md) 与 [SECURITY.md](SECURITY.md)。
+
+## 构建安装包
+
+### Windows（NSIS）
+
+需要 Rust MSVC 工具链、Node.js、WebView2（Windows 11 已预装），以及首次构建时的网络访问（供 Tauri 下载 NSIS，若尚未缓存）。
+
+```powershell
+cd apps\desktop
+npm install
+npm run tauri build -- --bundles nsis
+```
+
+输出：
+
+- 可执行文件：`apps\desktop\src-tauri\target\release\diagharbor-desktop.exe`
+- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.4.1_x64-setup.exe`
+
+安装包使用按用户安装模式（`currentUser`），标识符为 `dev.diagharbor.workbench`。
+
+### Linux（`.deb` / `.rpm`）
+
+Linux 包在 Docker 中构建（`rust:1.100.1-bookworm`、Node 22.24.0、WebKitGTK 4.1 开发包），并由 GitHub Release 工作流在 `ubuntu-22.04` 上构建；产物附加到对应的 GitHub Release。
+
+## 未实现 / 已知限制
+
+DiagHarbor 对自身不做的能力保持诚实。以下内容在当前代码库中**未实现**或仅部分提供：
+
+- **国际化仅覆盖界面** — 桌面端内置手工维护的简体中文词典（`apps/desktop/src/lib/locales/`，898 个键），侧边栏与设置页均可切换语言；缺失的键会回退到英文原文。后端（Rust）错误信息、诊断细节、源自诊断包的数据（发现标题/描述、适配器名称、限制说明）以及 CLI 输出仍为英文。
+- **平台验证** — 核心、CLI、桌面后端与桌面前端已在 **Windows 11 x64** 上完整构建与测试（含 WebDriver E2E）。Linux Docker 中通过 Rust workspace 与前端检查，并构建了 `.deb`/`.rpm` 包（未在 GUI 中安装或启动）；GitHub Actions 在 Windows、Linux、macOS 上运行 Rust 测试，在 Windows 与 macOS 上运行桌面后端测试与构建；Linux/macOS 桌面应用未经交互式运行验证，macOS 未覆盖 E2E。详见 [docs/TESTING.md](docs/TESTING.md#platform-verification)。
+- **WASM 插件隔离（部分）** — 运行时、CLI `--plugin` 与桌面设置页加载均已实现并测试；分离式 Ed25519 插件签名可验证，但未签名插件仍被接受；插件签名复用本地密钥文件信任模型，而非 PKI。ABI 为基于线性内存的 JSON，而非 WASI。
+- **签名清单（部分）** — 支持 Ed25519 分离签名与验证（CLI 与桌面证据页）；密钥为本地文件，不是 PKI 或透明日志；密钥默认不加密（可选口令保护）。未提供或未固定预期公钥时，有效签名仍保持 `not_verified`。
+- **加密归档（部分）** — 支持带口令读取 AES 加密 ZIP 条目与 AES-256 加密 7z（含嵌套归档）；ZipCrypto 被明确拒绝；RAR、加密 TAR 变体等不支持。
+- **嵌套归档** — 导入时仅做标记，仅在显式请求时打开（`nested`），绝不自动释放或递归解析。
+- **二进制文件内容分析** — 二进制文件仅被列出、计算哈希并以十六进制预览。
+- **修复动作** — DiagHarbor 绝不修改被分析主机，也不执行诊断包内脚本。
+- **云/远程导入、协作、遥测** — 有意不实现；代码中不存在网络功能。
+- **模糊测试** — `fuzz/` 下有 `fuzz_archive`、`fuzz_parser`、`fuzz_redact` 目标，已在 Windows 冒烟运行并在 Linux Docker 中进行较长时间会话（无崩溃）；`.github/workflows/fuzz.yml` 每周运行（默认每个目标 60 秒）。这些有限会话**不等同于持续模糊测试**；Windows nightly/ASAN 构建因 `sevenz_rust2.dll` 链接问题无法运行，模糊测试在 Linux 上执行。
+- **桌面 UI 自动化测试（部分）** — `npm test` 共 19 个 Vitest 测试，覆盖 API 层、格式化、i18n 翻译/插值与语言切换、设置页插件加载校验、合并分页；另有 5 个桌面后端单元测试。WebDriver E2E 脚本仅在 Windows 本地运行（导入、仪表盘、发现、资源管理器、设置、证据），未纳入 CI。
+- **真实诊断包验证（部分）** — SOSReport 与 Replicated Troubleshoot 已基于公开上游样例包验证；SUSE supportconfig、DevDiag Capsule、ReproPack 目前仅依赖合成夹具，仍需使用真实、经授权且脱敏的厂商诊断包进行验证。
+- **Beta 适配器** — SUSE supportconfig、DevDiag Capsule 与 ReproPack 为 `beta`：依据上游源码实现并使用合成夹具，上游格式可能变化。
+- **更多适配器** — `journalctl` 诊断包、Kubernetes 集群转储、`docker save` 诊断、Windows `Get-ComputerInfo`/`msinfo` 等需要先完成上游验证，目前未包含。
+- **诊断包更新检测** — 桌面端比较源的 SHA-256 内容哈希（普通文件按大小/mtime/SHA-256；目录源按相对路径、大小与内容哈希的树哈希）；仅元数据变化会报告为未变化并附说明。未作为 CLI 命令提供。
+
+## 文档
+
+- [架构](docs/ARCHITECTURE.md)
+- [数据模型](docs/DATA_MODEL.md)
+- [格式支持](docs/FORMAT_SUPPORT.md)
+- [适配器 SDK](docs/ADAPTER_SDK.md)
+- [安全](docs/SECURITY.md)
+- [测试](docs/TESTING.md)
+- [路线图](docs/ROADMAP.md)
+- [贡献指南](CONTRIBUTING.md)
+- [变更日志](CHANGELOG.md)
+
+## 上游格式参考
+
+适配器实现依据以下上游源码与文档编写：
+
+- SOSReport — [`sosreport/sos`](https://github.com/sosreport/sos)
+- SUSE supportconfig — [`openSUSE/supportutils`](https://github.com/openSUSE/supportutils)（`bin/supportconfig`、`bin/supportconfig.rc`，脚本版本 3.2.14）
+- Replicated Troubleshoot Support Bundle — [`replicatedhq/troubleshoot`](https://github.com/replicatedhq/troubleshoot)
+- DevDiag Capsule — [`meedoomastafa/devdiag`](https://github.com/meedoomastafa/devdiag)
+- ReproPack — [`snarang181/repropack`](https://github.com/snarang181/repropack)
+
+## 许可证
+
+Apache License 2.0 — 见 [LICENSE](LICENSE)。
