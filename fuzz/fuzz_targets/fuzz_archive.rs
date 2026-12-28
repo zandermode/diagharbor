@@ -3,7 +3,7 @@
 use libfuzzer_sys::fuzz_target;
 use std::sync::Arc;
 
-// Feed arbitrary bytes into the in-memory nested archive readers (ZIP, TAR,
+// Feed arbitrary bytes into the in-memory nested archive readers (ZIP, 7z, TAR,
 // TAR.GZ, TAR.XZ). Strict limits keep iteration fast and exercise the same
 // path, size, ratio and depth checks used for nested bundle entries.
 fuzz_target!(|data: &[u8]| {

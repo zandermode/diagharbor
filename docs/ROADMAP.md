@@ -74,7 +74,7 @@ This roadmap tracks independently verifiable work packages. Status legend: **Don
 - [x] Overwrite and input protection (bundles, manifests, signatures, keys)
 - [x] CLI integration test suite (18 tests)
 
-## Phase 6 — Desktop app, hardening, docs, CI · Done (Windows verified)
+## Phase 6 — Desktop app, hardening, docs, CI · Done (Windows verified; Linux/macOS CI builds)
 
 - [x] Tauri 2 backend with 42 commands, progress events, cancellation, async heavy commands; 5 backend unit tests
 - [x] React 19 + TypeScript strict + Tailwind UI with 12 pages: Dashboard, Import (optional archive passphrase), Explorer, Timeline, Compare, Findings, Nested (in-memory nested archive inspection), Merge (cross-host timeline and clusters, paged previews), Notebooks (saved deterministic queries), Reports (templates and branding), Evidence (manifest preview/save, key generation, signing, pinned trusted keys and verification), Settings (WASM plugin loading/removal with optional signature verification)
@@ -97,7 +97,7 @@ This roadmap tracks independently verifiable work packages. Status legend: **Don
 - [x] **Property-based tests** — `proptest` suite (`crates/diag-tests/tests/property_based.rs`, 17 tests) for name normalisation, timestamp strictness, redaction idempotency/whitelist, search UTF-8 hit ranges, diff reflexivity/antisymmetry, HTML escaping and arbitrary-byte robustness. (Done)
 - [x] **Fuzz harnesses** — `cargo-fuzz` targets added under `fuzz/` (`fuzz_archive`, `fuzz_parser`, `fuzz_redact`) with a detached workspace and `fuzz/README.md`; `.github/workflows/fuzz.yml` runs them weekly (60 s per target by default) and on manual dispatch. (Partial — smoke-run locally with nightly Rust + `cargo-fuzz` (no crash) plus the short weekly CI schedule; still not a substitute for sustained fuzzing.)
 - [x] **Desktop UI automated tests** — Vitest component/unit tests with mocked Tauri IPC (`npm test`, 13 tests) cover the API layer, format helpers, Settings plugin loading validation and Merge pagination; 5 desktop backend unit tests; `apps/desktop/e2e/desktop-e2e.mjs` drives the real release build through tauri-driver + msedgedriver on Windows (import, Dashboard, Findings, Explorer, Settings, Evidence). (Partial — E2E requires an E2E-config build (`npm run build:e2e`), `tauri-driver` and a matching `msedgedriver`, and is not run in CI.)
-- [x] **Linux and macOS verification** — Linux Rust workspace (fmt, clippy, tests) and desktop frontend (lint, typecheck, Vitest, build) verified in Docker containers (`rust:1.100.1-bookworm`, `node:22-bookworm`). (Partial — Linux Tauri desktop bundle (WebKitGTK) is not built; macOS is not built or tested; no support claim for macOS or Linux desktop installers.)
+- [x] **Linux and macOS verification** — Linux Rust workspace (fmt, clippy, tests), frontend checks and desktop `.deb`/`.rpm` packages built in Docker (`rust:1.100.1-bookworm`, Node 22.24.0, WebKitGTK 4.1); GitHub Actions runs the Rust workspace tests on Linux, Windows and macOS, the frontend checks on Linux, and desktop backend tests + app/dmg/NSIS builds on Windows and macOS (Ubuntu desktop apt conflict fixed in v0.3.0). (Partial — Linux/macOS desktop apps were not launched interactively or covered by E2E; AppImage not built locally.)
 
 ### Medium term
 

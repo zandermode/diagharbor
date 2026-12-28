@@ -2,6 +2,40 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] — 2026-12-28
+
+Cross-platform packaging and CI follow-up: Linux desktop packages, macOS/Linux CI verification, Release workflow fix and longer Linux fuzz sessions.
+
+### Added
+
+- **Linux desktop packages** — `DiagHarbor_0.3.0_amd64.deb` and `DiagHarbor-0.3.0-1.x86_64.rpm` built in Docker (`rust:1.100.1-bookworm`, Node 22.24.0, WebKitGTK 4.1, Tauri 2 `deb,rpm` bundlers). The `.deb` metadata was inspected (`diag-harbor` 0.3.0, amd64, depends `libwebkit2gtk-4.1-0`/`libgtk-3-0`, installs `/usr/bin/diagharbor-desktop`, `.desktop` entry and icons). The packages were not installed or launched in a GUI; AppImage was not built locally.
+- **macOS and Linux CI verification** — the GitHub Actions `CI` workflow ran on the v0.2.0 commit: Rust workspace tests passed on `ubuntu-latest`, `windows-latest` and `macos-latest`; frontend lint/typecheck/Vitest/build passed on `ubuntu-latest`; desktop backend tests and app builds passed on `windows-latest` and `macos-latest`. The Release workflow produced `DiagHarbor_0.2.0_aarch64.dmg` and `DiagHarbor_0.2.0_aarch64.app.tar.gz` on `macos-latest` and the NSIS installer on `windows-latest`.
+- **Longer Linux fuzz sessions** — in Docker (`rust:1.100.1-bookworm`, nightly via rustup, `cargo-fuzz 0.13.2`, `rustc 1.103.0-nightly`): `fuzz_archive` 1,982,141 runs in 180 s, `fuzz_parser` 567,480 runs in 180 s, `fuzz_redact` 1,223 runs in 90 s — all exit 0, no crash.
+- **GitHub repository and releases** — published at https://github.com/zandermode/diagharbor with releases at https://github.com/zandermode/diagharbor/releases; v0.2.0 release carries Windows NSIS and macOS assets.
+
+### Fixed
+
+- **Ubuntu desktop CI job** — `ci.yml` and `release.yml` installed both `libappindicator3-dev` and `libayatana-appindicator3-dev`, which conflict on `ubuntu-22.04` (`E: Unable to correct problems, you have held broken packages`, apt exit 100); the Linux desktop jobs failed in 17 seconds. Removed `libappindicator3-dev` from both workflows.
+
+### Changed
+
+- Version bumped to **0.3.0**; `adapter_version` in bundle metadata is `0.3.0`.
+- `fuzz_archive` comment updated to mention 7z; `fuzz/README.md` documents the longer Linux sessions and the Windows nightly/ASAN link failure with `sevenz-rust2` (`LNK2001: unresolved external symbol main`).
+- README, ROADMAP, TESTING and SECURITY updated with the Linux packages, macOS/Linux CI results and the corrected platform claims.
+
+### Known limitations (0.3.0)
+
+- Linux and macOS desktop applications were built (Docker `.deb`/`.rpm`; CI `.dmg`/`.app`) but not launched interactively, installed from the package, or covered by the WebDriver E2E script; runtime behaviour on those platforms is not claimed as verified. AppImage is requested by the Release workflow but was not produced locally; check the v0.3.0 Actions run.
+- Fuzzing is still bounded (180 s / 180 s / 90 s local sessions and a weekly 60 s CI schedule), not sustained; the Windows nightly/ASAN fuzz build fails linking `sevenz_rust2.dll`, so fuzzing runs on Linux.
+- Encrypted archives: AES-encrypted ZIP entries (AE-1/AE-2) and AES-256 encrypted 7z archives (content and headers) with a passphrase are supported. ZipCrypto entries are rejected explicitly (the `zip` crate documents its ZipCrypto decryption as unreviewed and potentially insecure); other encrypted containers (RAR, encrypted TAR variants) are unsupported.
+- Plugins: detached Ed25519 signatures can be verified against an expected public key, but unsigned plugins are still accepted. Module SHA-256 is recorded and desktop-persisted plugins are re-checked against it at start-up; there is no central trusted-plugin list.
+- Plugin wall-clock deadline is hard in the CLI and desktop app (helper runner subprocess killed at the deadline); library embedders that do not supply a runner fall back to the soft worker-thread deadline.
+- Signed manifests use local key files, not a PKI or transparency log; keys are unencrypted by default (optional passphrase protection). A valid signature without a supplied or pinned expected key stays `not_verified`.
+- Desktop Merge, Notebooks, Nested and Evidence pages show bounded previews; WebDriver/tauri-driver E2E covers import, Dashboard, Findings, Explorer, Settings and Evidence on Windows with an E2E-config build; it is not run in CI and requires `tauri-driver` plus a matching `msedgedriver`.
+- Nested archive reading is on-demand and bounded; AES-encrypted nested ZIPs and 7z archives are supported with the same passphrase, ZipCrypto nested entries remain rejected.
+- Update detection re-hashes regular files and directory trees with SHA-256; it is desktop-only.
+- SOSReport and Replicated Troubleshoot have been validated against public upstream sample bundles; SUSE supportconfig, DevDiag and ReproPack remain `beta` and have only synthetic fixtures. Validation against real (authorized, redacted) vendor bundles for those three is still required.
+
 ## [0.2.0] — 2026-12-28
 
 Post-0.1 hardening release: 7z support, portable path encoding, hard plugin deadlines, Linux container verification, WebDriver E2E and public upstream bundle validation.
@@ -107,6 +141,7 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/zandermode/diagharbor/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zandermode/diagharbor/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zandermode/diagharbor/releases/tag/v0.1.0

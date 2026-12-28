@@ -1,7 +1,10 @@
 name: Release
 
-# Builds installers on a version tag. This workflow has not been executed in the
-# development environment; treat artifacts as unverified until CI has run it.
+# Builds installers on a version tag (Windows NSIS, Linux deb/AppImage, macOS
+# app/dmg) and attaches them to the release for that tag. The first run on
+# v0.2.0 built Windows and macOS successfully; the Ubuntu job failed because
+# `libappindicator3-dev` conflicts with `libayatana-appindicator3-dev` on
+# ubuntu-22.04, which is fixed here (verified on v0.3.0).
 on:
   push:
     tags:
@@ -34,7 +37,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
             librsvg2-dev \
             patchelf \
             libxdo-dev \

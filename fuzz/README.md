@@ -41,6 +41,16 @@ They have also been built and smoke-run locally on Windows 11 x64 (MSVC) with
 | `fuzz_archive` | 3,000 runs (<1 s) | no crash |
 | `fuzz_redact` | 77 runs (~21 s, slow due to sanitizer + regex) | no crash |
 
+Longer local sessions were then run on Linux in Docker (`rust:1.100.1-bookworm`
+with `nightly` installed via rustup, `cargo-fuzz 0.13.2`, `rustc
+1.103.0-nightly`):
+
+| Target | Session | Result |
+| --- | --- | --- |
+| `fuzz_archive` | 180 s, 1,982,141 runs | no crash |
+| `fuzz_parser` | 180 s, 567,480 runs | no crash |
+| `fuzz_redact` | 90 s, 1,223 runs (slow due to sanitizer + regex) | no crash |
+
 On Windows MSVC, `cargo-fuzz` builds with AddressSanitizer by default and the
 produced executable needs `clang_rt.asan_dynamic-x86_64.dll` on `PATH` (it
 ships with the Visual Studio C++ build tools under
@@ -48,7 +58,13 @@ ships with the Visual Studio C++ build tools under
 before invoking `cargo +nightly fuzz run`. `-s none` currently fails to link on
 MSVC (`__stop___sancov_pcs`), so keep the default sanitizer.
 
-These smoke runs and the scheduled 60-second runs are not a substitute for a
-sustained fuzzing campaign. The `proptest` suite in
+With `sevenz-rust2 0.30` (whose library declares `crate-type = ["cdylib",
+"rlib"]`) the Windows nightly/ASAN build of the fuzz workspace currently fails
+while linking `sevenz_rust2.dll` (`LNK2001: unresolved external symbol main`),
+so the local longer sessions and the weekly CI workflow run on Linux. The
+stable-toolchain workspace build and tests are unaffected.
+
+These local sessions and the scheduled 60-second CI runs are not a substitute
+for a sustained fuzzing campaign. The `proptest` suite in
 `crates/diag-tests/tests/property_based.rs` provides stable-toolchain
 arbitrary-byte coverage in the regular test suite.
