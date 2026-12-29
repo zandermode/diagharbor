@@ -10,6 +10,7 @@ Linux GUI E2E fix.
 
 - **Linux E2E native driver path** — `apps/desktop/e2e/desktop-e2e.mjs` now passes the absolute `/usr/bin/WebKitWebDriver` path to `tauri-driver` on Linux when it exists. The v0.5.1 CI run showed `tauri-driver` exiting with `can not find the supplied binary path WebKitWebDriver. This is currently required.` because `--native-driver` expects a path, not a bare command name (Windows already passed the full `msedgedriver.exe` path). The `MSEDGEDRIVER` override still takes precedence.
 - **Version metadata** bumped to **0.5.2** (`Cargo.toml`, desktop `Cargo.toml`, `tauri.conf.json`, `package.json`, `package-lock.json`, `docs/FORMAT_SUPPORT.md`). No application code changed since 0.5.0.
+- **Verified in CI** — the Linux GUI E2E job (`desktop-e2e-linux`, `xvfb` + `WebKitWebDriver` + `tauri-driver` 2.2.0) passed on the v0.5.2 main run 52452795080, together with the Ubuntu/Windows Rust tests, frontend checks and Linux/Windows desktop builds. GitHub-hosted macOS runners were unavailable on 2026-12-29 (`The job was not acquired by Runner of type hosted even after multiple attempts`), so macOS CI for v0.5.x remained queued/cancelled.
 
 ## [0.5.1] — 2026-12-29
 
