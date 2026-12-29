@@ -1,10 +1,14 @@
 name: Release
 
 # Builds installers on a version tag (Windows NSIS, Linux deb/AppImage, macOS
-# app/dmg) and attaches them to the release for that tag. The first run on
-# v0.2.0 built Windows and macOS successfully; the Ubuntu job failed because
-# `libappindicator3-dev` conflicts with `libayatana-appindicator3-dev` on
-# ubuntu-22.04, which is fixed here (verified on v0.3.0).
+# universal app/dmg) and attaches them to the release for that tag. The first
+# run on v0.2.0 built Windows and macOS successfully; the Ubuntu job failed
+# because `libappindicator3-dev` conflicts with `libayatana-appindicator3-dev`
+# on ubuntu-22.04, which is fixed here (verified on v0.3.0).
+# The macOS job runs on the Intel `macos-15-intel` runner and cross-compiles a
+# universal (x86_64 + arm64) bundle. GitHub-hosted arm64 `macos-latest`
+# runners are capacity-constrained and jobs targeting them can sit queued
+# until they are cancelled without ever acquiring a runner (v0.5.0–v0.5.2).
 on:
   push:
     tags:
@@ -26,8 +30,8 @@ jobs:
             args: --bundles nsis
           - os: ubuntu-22.04
             args: --bundles deb,appimage
-          - os: macos-latest
-            args: --bundles app,dmg
+          - os: macos-15-intel
+            args: --target universal-apple-darwin --bundles app,dmg
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +58,10 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Add macOS universal Rust targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - name: Install frontend dependencies
         working-directory: apps/desktop

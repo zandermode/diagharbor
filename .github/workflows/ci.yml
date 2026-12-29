@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
 
@@ -89,8 +89,9 @@ jobs:
             bundles: nsis
           - os: ubuntu-22.04
             bundles: deb
-          - os: macos-latest
+          - os: macos-15-intel
             bundles: app
+            target_args: --target universal-apple-darwin
     steps:
       - uses: actions/checkout@v4
 
@@ -120,6 +121,10 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
+      - name: Add macOS universal Rust targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
       - name: Cache cargo (desktop)
         uses: Swatinem/rust-cache@v2
         with:
@@ -135,13 +140,14 @@ jobs:
 
       - name: Build desktop app and bundle
         working-directory: apps/desktop
-        run: npm run tauri build -- --bundles ${{ matrix.bundles }}
+        run: npm run tauri build -- ${{ matrix.target_args }} --bundles ${{ matrix.bundles }}
 
       - name: Headless backend smoke test
         shell: bash
         run: |
           BIN=apps/desktop/src-tauri/target/release/diagharbor-desktop
           if [ "$RUNNER_OS" = "Windows" ]; then BIN="$BIN.exe"; fi
+          if [ "$RUNNER_OS" = "macOS" ]; then BIN=apps/desktop/src-tauri/target/universal-apple-darwin/release/diagharbor-desktop; fi
           OUT="$("$BIN" --smoke-test)"
           echo "$OUT"
           case "$OUT" in
@@ -155,6 +161,7 @@ jobs:
           name: diagharbor-${{ matrix.os }}
           path: |
             apps/desktop/src-tauri/target/release/bundle/**
+            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/**
           if-no-files-found: warn
 
   desktop-e2e-linux:

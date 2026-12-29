@@ -2,6 +2,16 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.3] — 2026-12-29
+
+Release and CI macOS runner fix.
+
+### Fixed
+
+- **Release workflow macOS runner** — the macOS job in `.github/workflows/release.yml` now runs on `macos-15-intel` and builds a universal (`x86_64` + `arm64`) bundle with `--target universal-apple-darwin --bundles app,dmg` (both Rust targets are added on macOS). GitHub-hosted arm64 `macos-latest` runners were capacity-constrained on 2026-12-29: the v0.5.0–v0.5.2 macOS Release jobs never acquired a runner and were cancelled after 15 minutes (`The job was not acquired by Runner of type hosted even after multiple attempts`), failing the whole Release run even though the Windows and Linux assets had uploaded. The Intel runner pool is not subject to the arm64 capacity notice, and a universal bundle covers both Apple Silicon and Intel Macs.
+- **CI macOS jobs** — `.github/workflows/ci.yml` runs the `rust` matrix and `desktop-build` macOS jobs on `macos-15-intel`; `desktop-build` builds the universal macOS bundle and runs the headless smoke test from the target-specific output directory.
+- **Version metadata** bumped to **0.5.3** (`Cargo.toml`, desktop `Cargo.toml`, `tauri.conf.json`, `package.json`, `package-lock.json`, `docs/FORMAT_SUPPORT.md`). No application code changed since 0.5.0.
+
 ## [0.5.2] — 2026-12-29
 
 Linux GUI E2E fix.
@@ -244,7 +254,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/zandermode/diagharbor/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/zandermode/diagharbor/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/zandermode/diagharbor/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/zandermode/diagharbor/compare/v0.4.2...v0.5.0
