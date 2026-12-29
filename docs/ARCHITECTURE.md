@@ -22,7 +22,7 @@ DiagHarbor is split into a pure Rust workspace of small crates with explicit res
 │ Workbench crates                                                      │
 │  diag-search   diag-timeline   diag-diff   diag-evidence              │
 │  diag-redact   diag-report     diag-store  diag-schema                │
-│  diag-merge    diag-notebook   diag-collect                           │
+│  diag-merge    diag-notebook   diag-collect   diag-schema             │
 └───────────────┬───────────────────────────────────────────────────────┘
                 │
 ┌───────────────▼───────────────────────────────────────────────────────┐
@@ -51,7 +51,7 @@ DiagHarbor is split into a pure Rust workspace of small crates with explicit res
 | --- | --- | --- |
 | `diag-core` | IR data model, error taxonomy, exit codes, rule analysis | `DiagnosticBundle`, `DiagnosticEvent`, `DiagnosticFinding`, `Fact<T>`, `TrustState`, `EvidenceRef`, `DiagError`, `SCHEMA_VERSION` |
 | `diag-archive` | Content-based archive detection and hardened read-only access; AES-encrypted ZIP and AES-256 encrypted 7z decryption; portable percent-encoding of non-Windows names; in-memory nested archive readers | `open`, `open_with_options`, `open_nested_bytes`, `open_nested_entry`, `detect_format`, `ArchiveReader`, `ArchiveOptions`, `ArchiveLimits`, `EntryKind`, `SecurityViolation` |
-| `diag-schema` | JSON Schema (Draft 2020-12) validation and schema version compatibility | `validate_bundle`, `check_schema_version`, `SchemaCompatibility` |
+| `diag-schema` | JSON Schema (Draft 2020-12) validation and schema version compatibility; embedded schemas for bundles, events, findings, manifests and collections | `validate_bundle`, `validate_collection_value`, `check_schema_version`, `SchemaCompatibility`, `SchemaKind`, `COLLECTION_SCHEMA` |
 | `diag-parser` | Encoding detection/decoding, timestamp parsing, structured documents, log-line parsing | `decode_text`, `parse_timestamp`, `parse_json`, `parse_yaml`, `parse_toml`, `parse_env`, log parsers |
 | `diag-collect` | Local, read-only system collection into a DiagHarbor Collection (directory or `.zip`): bounded command capture, platform facts, log tail capture and default redaction | `collect_system`, `write_collection`, `CollectionOptions`, `Collection`, `CollectionManifest`, `COLLECTION_SCHEMA_VERSION`, `COLLECTION_COLLECTOR_NAME` |
 | `diag-adapters` | Detection registry, adapter trait, import orchestration | `DiagnosticAdapter`, `AdapterRegistry`, `DetectionResult`, `import_bundle`, `import_bundle_with_registry`, `ImportOptions`, `ImportProgress`, `ImportStage` |
@@ -68,6 +68,9 @@ DiagHarbor is split into a pure Rust workspace of small crates with explicit res
 | `diag-cli` | `diag-harbor` binary | `diag-harbor` |
 | `diag-tests` | Cross-crate integration, security and pipeline tests | — |
 | `diag-adapter-example` | Reference third-party adapter (toy AcmeDiag format) | `AcmeDiagAdapter` |
+| `diag-plugin-sdk` | Guest SDK for WebAssembly adapter plugins (ABI v1): typed requests/responses, `Plugin` trait, JSON dispatch and `export_plugin!` macro | `Plugin`, `FileEntry`, `DetectRequest`, `ParseRequest`, `DetectResponse`, `InfoResponse`, `export_plugin!` |
+| `diag-plugin-example` | Reference WASM plugin (Acme WASM Capsule, `acme-wasm`) built on `diag-plugin-sdk` | `AcmeWasmPlugin` |
+| `diagharbor` | Stable facade crate for third-party Rust applications: open, search, timeline, diff, merge, report, collect and adapter re-exports | `open_bundle`, `search_bundle`, `build_timeline`, `compare_bundles`, `merge_bundles`, `report`, `collect`, `analysis` |
 
 ## Import pipeline
 

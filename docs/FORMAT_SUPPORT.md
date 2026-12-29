@@ -67,7 +67,7 @@ Registry order: `sosreport` → `supportconfig` → `replicated` → `devdiag` �
 | DiagHarbor Collection | `diagharbor-collect` | stable | `collection.json` `schema_version` = `1.0` | Root (or single wrapper directory) `collection.json` with `collector.name` = `diagharbor-collect`, `schema_version`, `collected_at`, `files[]`; `host/host.txt` raises confidence |
 | Generic Archive | `generic` | stable | any ZIP/TAR/TAR.GZ/TAR.XZ/7z/directory | Always matches at confidence 0.1 as fallback |
 
-Adapter versions are reported separately from upstream format versions. `adapter_version` is the DiagHarbor crate version (`0.6.0`); `source.detected_version` is the upstream schema version when the adapter declares one.
+Adapter versions are reported separately from upstream format versions. `adapter_version` is the DiagHarbor crate version (`0.7.0`); `source.detected_version` is the upstream schema version when the adapter declares one.
 
 ### SOSReport (`sosreport/sos`)
 
@@ -197,6 +197,7 @@ Produced by `diag-harbor collect` (`diag-collect` crate). A collection is a dire
 **Version handling**
 
 - Only `schema_version = 1.0` is supported; other versions are recognised and rejected with `E_UNSUPPORTED_FORMAT`.
+- The manifest is validated against [`schemas/collection.schema.json`](../schemas/collection.schema.json) by `diag-schema` (`validate_collection_value`, `diag-harbor schema collection`).
 
 **Limitations**
 

@@ -1589,6 +1589,9 @@ mod tests {
         .unwrap();
         assert!(!json.contains("supersecret123"));
         assert!(!json.contains("AKIAIOSFODNN7EXAMPLE"));
+        // The written manifest conforms to the bundled collection JSON Schema.
+        let manifest_value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        diag_schema::validate_collection_value(&manifest_value).unwrap();
         let log_text = String::from_utf8(
             collection
                 .files

@@ -14,6 +14,8 @@ pub use model::*;
 
 /// Version of the unified diagnostic IR and the bundled JSON Schemas.
 pub const SCHEMA_VERSION: &str = "1.0.0";
+/// Version of the DiagHarbor format specification (`docs/SPECIFICATION.md`).
+pub const SPEC_VERSION: &str = "1.0";
 /// Version of the adapter API contract.
 pub const ADAPTER_API_VERSION: &str = "1";
 /// Product name used in reports and manifests.

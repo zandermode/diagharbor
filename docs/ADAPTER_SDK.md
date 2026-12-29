@@ -247,9 +247,52 @@ Operations (`op`):
 
 Detection failures (including fuel exhaustion or traps) are reported as `matched: false` with `"WASM plugin error: ..."` in `reasons`, so a failing plugin is never selected and the registry can fall back to Generic. A plugin that detects a bundle but returns `supported: false` causes an explicit `E_UNSUPPORTED_FORMAT` (exit 5) instead of falling back.
 
+### Guest SDK (`diag-plugin-sdk`) and reference plugin (`diag-plugin-example`)
+
+`crates/diag-plugin-sdk` is the guest-side SDK for ABI v1. It depends only on
+`serde` and `serde_json`, so a plugin built with it has no host imports. It
+provides:
+
+- `Plugin` trait: `info() -> InfoResponse`, `detect(&DetectRequest) -> DetectResponse`,
+  `parse(&ParseRequest) -> Result<serde_json::Value, String>`;
+- typed request/response documents matching the JSON wire format
+  (`FileEntry`, `FileContent`, `DetectRequest`, `ParseRequest`, `InfoResponse`,
+  `DetectResponse`, `PluginStatus`) with helpers such as
+  `DetectRequest::find_ending_with`, `files_under`, `ParseRequest::content`,
+  `DetectResponse::matched`, `no_match`, `with_probe`;
+- `handle_request(plugin, op, input)` — the dispatcher behind `diagharbor_run`,
+  callable directly on the host target for unit tests;
+- `export_plugin!(MyPlugin)` — generates `diagharbor_abi_version`,
+  `diagharbor_alloc` and `diagharbor_run` on `wasm32` targets (a no-op on other
+  targets so the crate still builds and tests natively).
+
+`crates/diag-plugin-example` is a complete reference guest plugin for the toy
+**Acme WASM capsule** format (an archive-root `acme-wasm.json` with
+`format: "acme-wasm-capsule"` and `format_version: 1`). It builds to a
+~190 KB `.wasm` module with no host imports and is exercised end to end:
+
+```powershell
+rustup target add wasm32-unknown-unknown
+cargo build -p diag-plugin-example --target wasm32-unknown-unknown --release
+diag-harbor --plugin target/wasm32-unknown-unknown/release/diag_plugin_example.wasm adapters
+diag-harbor --plugin target/wasm32-unknown-unknown/release/diag_plugin_example.wasm inspect acme.zip --json
+```
+
+### Signature policy and verification
+
+- `--plugin-signature` + `--plugin-public-key` verify a detached Ed25519
+  signature over the exact module bytes before loading.
+- `--require-plugin-signature` (global flag) makes signed loading mandatory:
+  any `--plugin` without a verified signature pair is rejected with
+  `E_PARSE` (exit 5). Without the flag, unsigned plugins remain accepted.
+- `diag-harbor plugin-verify <WASM> --signature <JSON> --public-key <KEY>`
+  checks a signature without loading the plugin (exit 0 when valid, exit 6
+  when invalid, mismatched key or malformed signature; `--json` prints
+  `{wasm, wasm_sha256, valid, signature}`).
+
 ### Reference fixtures and tests
 
-`crates/diag-adapter-wasm/tests/wasm_plugin.rs` assembles small WAT modules with the `wat` crate at test time (no binary fixtures are committed). The 20 integration tests cover identity loading, sanitisation of spoofed IR, registry selection and fallback, unsupported-version rejection, host-import rejection, wrong ABI, fuel exhaustion, the soft wall-clock deadline, the hard runner-process deadline (the runner is killed), normal execution through the runner process, memory limit, output size limit, probe-file restrictions, bounded probe reads, malformed JSON/schema violations, malformed detect responses, invalid identity, signed plugin loading, and `from_file` behaviour. Three unit tests cover id validation/malformed info/UTF-8-safe truncation and runner request validation. The `diagharbor-plugin-runner` binary is built for the integration tests via `CARGO_BIN_EXE_diagharbor-plugin-runner`.
+`crates/diag-adapter-wasm/tests/wasm_plugin.rs` assembles small WAT modules with the `wat` crate at test time (no binary fixtures are committed). The 20 integration tests cover identity loading, sanitisation of spoofed IR, registry selection and fallback, unsupported-version rejection, host-import rejection, wrong ABI, fuel exhaustion, the soft wall-clock deadline, the hard runner-process deadline (the runner is killed), normal execution through the runner process, memory limit, output size limit, probe-file restrictions, bounded probe reads, malformed JSON/schema violations, malformed detect responses, invalid identity, signed plugin loading, and `from_file` behaviour. Three unit tests cover id validation/malformed info/UTF-8-safe truncation and runner request validation. The `diagharbor-plugin-runner` binary is built for the integration tests via `CARGO_BIN_EXE_diagharbor-plugin-runner`. `diag-plugin-sdk` (6 unit tests) and `diag-plugin-example` (5 unit tests, including schema validation of the returned bundle) test the guest side; the CLI integration tests cover `plugin-verify` and `--require-plugin-signature`.
 
 ### Desktop loading
 
@@ -257,7 +300,7 @@ The Settings page lists built-in and loaded adapters and lets the user load a `.
 
 ### Remaining limitations
 
-- Detached signatures are optional; unsigned plugins are still accepted. Plugin signatures use local key files, not a PKI, and the CLI/desktop require you to supply the expected public key (the desktop re-verifies it at start-up).
+- Detached signatures are optional by default; unsigned plugins are still accepted unless the CLI is invoked with `--require-plugin-signature` (the desktop has no mandatory-signature toggle yet). Plugin signatures use local key files, not a PKI, and the CLI/desktop require you to supply the expected public key (the desktop re-verifies it at start-up).
 - The hard wall-clock deadline requires a runner executable. The CLI and desktop app always provide one (their own executable), but a library embedder that calls `WasmPlugin::from_file` / `load` without a runner falls back to the soft in-process worker-thread deadline, where an abandoned thread keeps running until its bounded fuel is exhausted.
 - The ABI is JSON-over-linear-memory, not WASI; plugins cannot use `std::fs`, `std::net`, threads or clocks.
 - `--plugin` is not available for `verify` (which does not import bundles).

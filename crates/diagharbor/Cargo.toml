@@ -1,0 +1,27 @@
+[package]
+name = "diagharbor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Stable developer API facade for DiagHarbor: open, search, analyze, report, collect and verify diagnostic bundles."
+publish = false
+
+[dependencies]
+diag-adapters.workspace = true
+diag-archive.workspace = true
+diag-collect.workspace = true
+diag-core.workspace = true
+diag-diff.workspace = true
+diag-merge.workspace = true
+diag-redact.workspace = true
+diag-report.workspace = true
+diag-search.workspace = true
+diag-timeline.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true

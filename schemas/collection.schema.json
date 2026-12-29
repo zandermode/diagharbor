@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://diagharbor.dev/schemas/collection.schema.json",
+  "title": "DiagHarbor Collection Manifest",
+  "description": "Manifest (collection.json) at the root of a DiagHarbor Collection produced by `diag-harbor collect` / the `diag-collect` crate (schema version 1.0). Values are producer-reported facts; redaction is a producer claim.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "collector",
+    "collected_at",
+    "redaction",
+    "host",
+    "hardware",
+    "processes",
+    "network",
+    "collectors",
+    "files"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "collector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "collected_at": { "type": "string", "format": "date-time" },
+    "redaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["applied", "categories"],
+      "properties": {
+        "applied": { "type": "boolean" },
+        "categories": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hostname": { "type": "string" },
+        "os_name": { "type": "string" },
+        "os_version": { "type": "string" },
+        "os_id": { "type": "string" },
+        "kernel_version": { "type": "string" },
+        "architecture": { "type": "string" },
+        "pretty_name": { "type": "string" },
+        "timezone": { "type": "string" },
+        "uptime_seconds": { "type": "integer", "minimum": 0 },
+        "boot_time": { "type": "string" }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu_model": { "type": "string" },
+        "cpu_count": { "type": "integer", "minimum": 0 },
+        "memory_bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "processes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pid", "name"],
+        "properties": {
+          "pid": { "type": "integer", "minimum": 0 },
+          "ppid": { "type": "integer", "minimum": 0 },
+          "name": { "type": "string" },
+          "user": { "type": "string" },
+          "command": { "type": "string" }
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interfaces", "dns_servers"],
+      "properties": {
+        "interfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "addresses"],
+            "properties": {
+              "name": { "type": "string" },
+              "addresses": { "type": "array", "items": { "type": "string" } },
+              "mac": { "type": "string" },
+              "state": { "type": "string" }
+            }
+          }
+        },
+        "dns_servers": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "collectors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "notes"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["ok", "partial", "unavailable"] },
+          "notes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "category", "size", "sha256"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(host|processes|network|logs)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+          },
+          "category": { "type": "string", "minLength": 1 },
+          "size": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

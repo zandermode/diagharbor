@@ -14,8 +14,8 @@ use diag_archive::{
     MAX_RANGE_LENGTH,
 };
 use diag_core::{
-    DiagError, DiagResult, DiagnosticBundle, EventKind, FileCategory, Severity, APP_NAME,
-    APP_VERSION,
+    DiagError, DiagResult, DiagnosticBundle, EventKind, FileCategory, Severity,
+    ADAPTER_API_VERSION, APP_NAME, APP_VERSION, SCHEMA_VERSION, SPEC_VERSION,
 };
 use diag_diff::diff_bundles;
 use diag_evidence::{
@@ -95,6 +95,10 @@ struct Cli {
     /// verification. Requires --plugin-signature.
     #[arg(long = "plugin-public-key", global = true, value_name = "KEY")]
     plugin_public_key: Option<String>,
+    /// Refuse to load any --plugin that is not verified by --plugin-signature and
+    /// --plugin-public-key. Unsigned plugins are rejected instead of loaded.
+    #[arg(long = "require-plugin-signature", global = true)]
+    require_plugin_signature: bool,
     /// Language for CLI help and human-readable output: en or zh-CN. Defaults
     /// to $DIAGHARBOR_LANG or en.
     #[arg(long = "lang", global = true, value_name = "LANG")]
@@ -335,6 +339,25 @@ enum Commands {
     Notebook {
         #[command(subcommand)]
         command: NotebookCommand,
+    },
+    /// Print the DiagHarbor format specification version and bundled schema inventory.
+    Spec,
+    /// Print a bundled JSON Schema (bundle, event, finding, manifest, collection or all).
+    Schema {
+        /// Schema name: bundle, event, finding, manifest, collection or all. Omit to list names.
+        name: Option<String>,
+    },
+    /// Verify a detached Ed25519 signature over a WebAssembly plugin module.
+    /// Exit code 6 when verification fails.
+    PluginVerify {
+        /// WebAssembly plugin module to verify.
+        wasm: PathBuf,
+        /// Detached signature JSON produced by `plugin-sign`.
+        #[arg(long)]
+        signature: PathBuf,
+        /// Expected Ed25519 public key (hex or key JSON file).
+        #[arg(long)]
+        public_key: String,
     },
     /// List registered adapters and their maturity.
     Adapters,
@@ -2611,6 +2634,218 @@ fn cmd_collect(
     Ok(0)
 }
 
+fn cmd_spec(json: bool) -> DiagResult<i32> {
+    let schemas: Vec<&str> = diag_schema::SchemaKind::all()
+        .iter()
+        .map(|k| k.name())
+        .collect();
+    if json {
+        print_json(&serde_json::json!({
+            "spec_version": SPEC_VERSION,
+            "ir_schema_version": SCHEMA_VERSION,
+            "collection_schema_version": diag_collect::COLLECTION_SCHEMA_VERSION,
+            "adapter_api_version": ADAPTER_API_VERSION,
+            "plugin_abi_version": diag_adapter_wasm::PLUGIN_ABI_VERSION,
+            "report_format_version": REPORT_FORMAT_VERSION,
+            "schemas": schemas,
+            "cli_version": APP_VERSION,
+        }))?;
+        return Ok(0);
+    }
+    println!(
+        "{}",
+        tf(
+            "{app} format specification v{version}",
+            &[("app", APP_NAME), ("version", SPEC_VERSION)]
+        )
+    );
+    println!(
+        "{}",
+        tf("  IR schema            : {v}", &[("v", SCHEMA_VERSION)])
+    );
+    println!(
+        "{}",
+        tf(
+            "  Collection schema    : {v}",
+            &[("v", diag_collect::COLLECTION_SCHEMA_VERSION)]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "  Adapter API          : v{v}",
+            &[("v", ADAPTER_API_VERSION)]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "  Plugin ABI           : v{v}",
+            &[("v", &diag_adapter_wasm::PLUGIN_ABI_VERSION.to_string())]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "  Report format        : {v}",
+            &[("v", REPORT_FORMAT_VERSION)]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "  Bundled JSON Schemas : {v}",
+            &[("v", &schemas.join(", "))]
+        )
+    );
+    println!("{}", t("  Specification        : docs/SPECIFICATION.md"));
+    Ok(0)
+}
+
+fn cmd_schema(name: Option<&str>, json: bool) -> DiagResult<i32> {
+    let names: Vec<&str> = diag_schema::SchemaKind::all()
+        .iter()
+        .map(|k| k.name())
+        .collect();
+    match name {
+        None => {
+            if json {
+                print_json(&serde_json::json!({ "schemas": names }))?;
+            } else {
+                for n in names {
+                    println!("{n}");
+                }
+            }
+            Ok(0)
+        }
+        Some("all") => {
+            let mut map = serde_json::Map::new();
+            for kind in diag_schema::SchemaKind::all() {
+                let value: serde_json::Value = serde_json::from_str(kind.raw()).map_err(|e| {
+                    DiagError::Schema(format!(
+                        "bundled {} schema is invalid JSON: {e}",
+                        kind.name()
+                    ))
+                })?;
+                map.insert(kind.name().to_string(), value);
+            }
+            print_json(&serde_json::Value::Object(map))?;
+            Ok(0)
+        }
+        Some(other) => {
+            let kind = diag_schema::SchemaKind::parse(other).ok_or_else(|| {
+                DiagError::Parse(tf(
+                    "unknown schema '{name}' (expected bundle, event, finding, manifest, collection or all)",
+                    &[("name", other)],
+                ))
+            })?;
+            print_text(kind.raw())?;
+            Ok(0)
+        }
+    }
+}
+
+fn cmd_plugin_verify(
+    wasm_path: &Path,
+    signature_path: &Path,
+    public_key: &str,
+    json: bool,
+) -> DiagResult<i32> {
+    let meta = std::fs::metadata(wasm_path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            DiagError::NotFound(tf(
+                "WASM plugin not found: {path}",
+                &[("path", &wasm_path.display().to_string())],
+            ))
+        } else {
+            DiagError::Io(format!("{}: {e}", wasm_path.display()))
+        }
+    })?;
+    if !meta.is_file() {
+        return Err(DiagError::Io(tf(
+            "{path} is not a regular file",
+            &[("path", &wasm_path.display().to_string())],
+        )));
+    }
+    let max_bytes = WasmPluginLimits::default().max_module_bytes as u64;
+    if meta.len() > max_bytes {
+        return Err(DiagError::LimitExceeded(tf(
+            "WASM plugin {path} is {size} bytes, limit is {limit} bytes",
+            &[
+                ("path", &wasm_path.display().to_string()),
+                ("size", &meta.len().to_string()),
+                ("limit", &max_bytes.to_string()),
+            ],
+        )));
+    }
+    let wasm = std::fs::read(wasm_path)?;
+    let wasm_sha256 = diag_core::sha256_hex(&wasm);
+    let signature_json = read_manifest_file(signature_path)?;
+    let expected_key = resolve_public_key(public_key)?;
+    let check = diag_evidence::check_plugin_signature(&wasm, &signature_json, Some(&expected_key));
+    let valid = check.status == diag_evidence::SignatureStatus::Valid;
+    if json {
+        print_json(&serde_json::json!({
+            "wasm": wasm_path.display().to_string(),
+            "wasm_sha256": wasm_sha256,
+            "valid": valid,
+            "signature": check,
+        }))?;
+    } else {
+        println!(
+            "{}",
+            if valid {
+                t("WASM plugin signature verified")
+            } else {
+                t("WASM plugin signature verification failed")
+            }
+        );
+        println!(
+            "{}",
+            tf(
+                "  wasm       : {v}",
+                &[("v", &wasm_path.display().to_string())]
+            )
+        );
+        println!(
+            "{}",
+            tf(
+                "  signature  : {v}",
+                &[("v", &signature_path.display().to_string())]
+            )
+        );
+        let status = match check.status {
+            diag_evidence::SignatureStatus::Valid => "valid",
+            diag_evidence::SignatureStatus::Invalid => "invalid",
+            diag_evidence::SignatureStatus::KeyMismatch => "key_mismatch",
+            diag_evidence::SignatureStatus::Malformed => "malformed",
+        };
+        println!("{}", tf("  status     : {v}", &[("v", status)]));
+        if let Some(key_id) = &check.key_id {
+            println!("{}", tf("  key id     : {v}", &[("v", key_id)]));
+        }
+        println!(
+            "{}",
+            tf(
+                "  trusted key: {v}",
+                &[(
+                    "v",
+                    if check.trusted_key_match == Some(true) {
+                        "match"
+                    } else {
+                        "mismatch"
+                    }
+                )]
+            )
+        );
+        println!("{}", tf("  wasm sha256: {v}", &[("v", &wasm_sha256)]));
+        if let Some(detail) = &check.detail {
+            println!("{}", tf("  detail     : {v}", &[("v", detail)]));
+        }
+    }
+    Ok(if valid { 0 } else { 6 })
+}
+
 fn cmd_adapters(json: bool, registry: &AdapterRegistry) -> DiagResult<i32> {
     let items: Vec<serde_json::Value> = registry
         .adapters()
@@ -2647,6 +2882,7 @@ fn build_registry(
     plugins: &[PathBuf],
     plugin_signature: Option<&Path>,
     plugin_public_key: Option<&str>,
+    require_plugin_signature: bool,
     verbose: u8,
 ) -> DiagResult<AdapterRegistry> {
     if plugin_signature.is_some() != plugin_public_key.is_some() {
@@ -2657,6 +2893,11 @@ fn build_registry(
     if plugin_signature.is_some() && plugins.is_empty() {
         return Err(DiagError::Parse(t(
             "--plugin-signature/--plugin-public-key require at least one --plugin",
+        )));
+    }
+    if require_plugin_signature && !plugins.is_empty() && plugin_signature.is_none() {
+        return Err(DiagError::Parse(t(
+            "--require-plugin-signature requires --plugin-signature and --plugin-public-key",
         )));
     }
     let expected_key = match plugin_public_key {
@@ -2719,6 +2960,7 @@ fn run(cli: Cli) -> DiagResult<i32> {
         archive_passphrase_env,
         plugin_signature,
         plugin_public_key,
+        require_plugin_signature,
         lang: _,
         command,
     } = cli;
@@ -2731,6 +2973,7 @@ fn run(cli: Cli) -> DiagResult<i32> {
         &plugin,
         plugin_signature.as_deref(),
         plugin_public_key.as_deref(),
+        require_plugin_signature,
         verbose,
     )?;
     match command {
@@ -2912,6 +3155,13 @@ fn run(cli: Cli) -> DiagResult<i32> {
             verbose,
         ),
         Commands::Notebook { command } => cmd_notebook(command, json, verbose, &registry),
+        Commands::Spec => cmd_spec(json),
+        Commands::Schema { name } => cmd_schema(name.as_deref(), json),
+        Commands::PluginVerify {
+            wasm,
+            signature,
+            public_key,
+        } => cmd_plugin_verify(&wasm, &signature, &public_key, json),
         Commands::Adapters => cmd_adapters(json, &registry),
     }
 }

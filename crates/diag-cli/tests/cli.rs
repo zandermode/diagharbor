@@ -121,8 +121,19 @@ fn version_help_and_adapters() {
     assert_eq!(code(&out), 0);
     let help = stdout(&out);
     for cmd in [
-        "inspect", "files", "search", "timeline", "diff", "manifest", "verify", "export",
-        "collect", "adapters",
+        "inspect",
+        "files",
+        "search",
+        "timeline",
+        "diff",
+        "manifest",
+        "verify",
+        "export",
+        "collect",
+        "spec",
+        "schema",
+        "plugin-verify",
+        "adapters",
     ] {
         assert!(help.contains(cmd), "help missing subcommand {cmd}");
     }
@@ -282,6 +293,154 @@ fn collect_creates_redacted_collection_and_inspects() {
         missing.to_str().unwrap(),
     ]);
     assert_eq!(code(&out), 3, "stderr: {}", stderr(&out));
+}
+
+#[test]
+fn spec_schema_and_plugin_verification() {
+    // `spec --json` exposes the versioned specification and schema inventory.
+    let out = run(&["spec", "--json"]);
+    assert_eq_code(&out, 0);
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["spec_version"], "1.0");
+    assert_eq!(v["ir_schema_version"], diag_core::SCHEMA_VERSION);
+    assert_eq!(v["collection_schema_version"], "1.0");
+    assert_eq!(v["adapter_api_version"], "1");
+    assert_eq!(v["plugin_abi_version"], 1);
+    assert_eq!(
+        v["report_format_version"],
+        diag_report::REPORT_FORMAT_VERSION
+    );
+    let schemas: Vec<&str> = v["schemas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s.as_str().unwrap())
+        .collect();
+    for name in [
+        "diagnostic-bundle",
+        "diagnostic-event",
+        "diagnostic-finding",
+        "manifest",
+        "collection",
+    ] {
+        assert!(schemas.contains(&name), "spec missing schema {name}");
+    }
+    let out = run(&["spec"]);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("format specification v1.0"));
+
+    // `schema` lists names, prints one schema, or all schemas as a JSON object.
+    let out = run(&["schema"]);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("collection"));
+    let out = run(&["schema", "collection"]);
+    assert_eq_code(&out, 0);
+    let schema: serde_json::Value = serde_json::from_str(stdout(&out).trim()).unwrap();
+    assert_eq!(schema["title"], "DiagHarbor Collection Manifest");
+    assert_eq!(schema["properties"]["schema_version"]["const"], "1.0");
+    let out = run(&["schema", "all", "--json"]);
+    assert_eq_code(&out, 0);
+    let all = parse_json_stdout(&out);
+    assert!(all["diagnostic-bundle"]["$id"].as_str().is_some());
+    assert!(all["collection"]["$id"].as_str().is_some());
+    assert_eq!(all.as_object().unwrap().len(), 5);
+    let out = run(&["schema", "nope"]);
+    assert_eq!(code(&out), 5);
+    assert!(stderr(&out).contains("unknown schema"));
+
+    // `plugin-verify` checks a detached Ed25519 signature over the exact module bytes.
+    let dir = tempdir().unwrap();
+    let plugin_path = dir.path().join("acme.wasm");
+    fs::write(&plugin_path, wasm_plugin("acme-verify", "Acme Verify")).unwrap();
+    let key_path = dir.path().join("key.json");
+    assert_eq_code(&run(&["keygen", key_path.to_str().unwrap()]), 0);
+    let wasm = plugin_path.to_str().unwrap();
+    let key = key_path.to_str().unwrap();
+    let out = run(&[
+        "--json",
+        "plugin-sign",
+        wasm,
+        "--sign-key",
+        key,
+        "--output",
+        dir.path().join("acme.sig.json").to_str().unwrap(),
+    ]);
+    assert_eq_code(&out, 0);
+    let public_key = parse_json_stdout(&out)["public_key"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let sig = dir.path().join("acme.sig.json");
+    let out = run(&[
+        "plugin-verify",
+        wasm,
+        "--signature",
+        sig.to_str().unwrap(),
+        "--public-key",
+        &public_key,
+        "--json",
+    ]);
+    assert_eq_code(&out, 0);
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["valid"], true);
+    assert_eq!(v["signature"]["status"], "valid");
+    assert_eq!(
+        v["wasm_sha256"],
+        diag_core::sha256_hex(&fs::read(&plugin_path).unwrap())
+    );
+    let out = run(&[
+        "plugin-verify",
+        wasm,
+        "--signature",
+        sig.to_str().unwrap(),
+        "--public-key",
+        &public_key,
+    ]);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("signature verified"));
+
+    // A tampered module fails verification with exit code 6.
+    let tampered = dir.path().join("tampered.wasm");
+    let mut bytes = fs::read(&plugin_path).unwrap();
+    bytes.push(0);
+    fs::write(&tampered, bytes).unwrap();
+    let out = run(&[
+        "plugin-verify",
+        tampered.to_str().unwrap(),
+        "--signature",
+        sig.to_str().unwrap(),
+        "--public-key",
+        &public_key,
+        "--json",
+    ]);
+    assert_eq!(code(&out), 6, "stderr: {}", stderr(&out));
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["valid"], false);
+    assert_ne!(v["signature"]["status"], "valid");
+
+    // A different expected key is a mismatch, not a valid signature.
+    let other = dir.path().join("other.json");
+    assert_eq_code(&run(&["keygen", other.to_str().unwrap()]), 0);
+    let out = run(&[
+        "plugin-verify",
+        wasm,
+        "--signature",
+        sig.to_str().unwrap(),
+        "--public-key",
+        other.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&out), 6);
+
+    // A missing module is a not-found error (exit 3).
+    let out = run(&[
+        "plugin-verify",
+        dir.path().join("missing.wasm").to_str().unwrap(),
+        "--signature",
+        sig.to_str().unwrap(),
+        "--public-key",
+        &public_key,
+    ]);
+    assert_eq!(code(&out), 3);
 }
 
 #[test]
@@ -1086,6 +1245,32 @@ fn signed_wasm_plugin_load_verifies_signature() {
     // Signature and public key must be supplied together.
     let out = run(&["--plugin", wasm, "--plugin-signature", sig, "adapters"]);
     assert_ne!(code(&out), 0);
+
+    // --require-plugin-signature rejects unsigned plugins and accepts signed ones.
+    let out = run(&["--require-plugin-signature", "--plugin", wasm, "adapters"]);
+    assert_eq!(code(&out), 5, "stderr: {}", stderr(&out));
+    assert!(stderr(&out).contains("--require-plugin-signature"));
+    let out = run(&[
+        "--require-plugin-signature",
+        "--plugin",
+        wasm,
+        "--plugin-signature",
+        sig,
+        "--plugin-public-key",
+        &public_key,
+        "adapters",
+        "--json",
+    ]);
+    assert_eq_code(&out, 0);
+    let listed = parse_json_stdout(&out);
+    assert!(listed["adapters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|a| a["id"] == "acme-wasm"));
+    // No plugins: the flag alone is a no-op.
+    let out = run(&["--require-plugin-signature", "adapters"]);
+    assert_eq_code(&out, 0);
 }
 
 #[test]

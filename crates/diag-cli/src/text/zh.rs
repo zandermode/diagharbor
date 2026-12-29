@@ -634,6 +634,59 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
             "已采集 {files} 个文件到 {path}（脱敏 {redaction}）"
         }
         "--max-log-bytes must be greater than 0" => "--max-log-bytes 必须大于 0",
+
+        // ------------------------------------------------------------------
+        // Stage 2 (v0.7.0): spec / schema / plugin-verify / signed plugins
+        // ------------------------------------------------------------------
+        "Refuse to load any --plugin that is not verified by --plugin-signature and --plugin-public-key. Unsigned plugins are rejected instead of loaded" => {
+            "拒绝加载任何未经 --plugin-signature 与 --plugin-public-key 校验的 --plugin。未签名插件会被拒绝而不是加载"
+        }
+        "Print the DiagHarbor format specification version and bundled schema inventory" => {
+            "输出 DiagHarbor 格式规范版本及内置 JSON Schema 清单"
+        }
+        "Print a bundled JSON Schema (bundle, event, finding, manifest, collection or all)" => {
+            "输出内置 JSON Schema（bundle、event、finding、manifest、collection 或 all）"
+        }
+        "Verify a detached Ed25519 signature over a WebAssembly plugin module" => {
+            "校验 WebAssembly 插件模块的分离式 Ed25519 签名"
+        }
+        "Verify a detached Ed25519 signature over a WebAssembly plugin module. Exit code 6 when verification fails." => {
+            "校验 WebAssembly 插件模块的分离式 Ed25519 签名。校验失败时退出码为 6。"
+        }
+        "Verify a detached Ed25519 signature over a WebAssembly plugin module. Exit code 6 when verification fails" => {
+            "校验 WebAssembly 插件模块的分离式 Ed25519 签名。校验失败时退出码为 6"
+        }
+        "Schema name: bundle, event, finding, manifest, collection or all. Omit to list names" => {
+            "Schema 名称：bundle、event、finding、manifest、collection 或 all。省略则列出所有名称"
+        }
+        "WebAssembly plugin module to verify" => "要校验的 WebAssembly 插件模块",
+        "Detached signature JSON produced by `plugin-sign`" => {
+            "由 `plugin-sign` 生成的分离式签名 JSON"
+        }
+        "Expected Ed25519 public key (hex or key JSON file)" => {
+            "预期的 Ed25519 公钥（十六进制或密钥 JSON 文件）"
+        }
+        "{app} format specification v{version}" => "{app} 格式规范 v{version}",
+        "  IR schema            : {v}" => "  IR schema            : {v}",
+        "  Collection schema    : {v}" => "  采集包 schema        : {v}",
+        "  Adapter API          : v{v}" => "  适配器 API           : v{v}",
+        "  Plugin ABI           : v{v}" => "  插件 ABI             : v{v}",
+        "  Report format        : {v}" => "  报告格式             : {v}",
+        "  Bundled JSON Schemas : {v}" => "  内置 JSON Schema     : {v}",
+        "  Specification        : docs/SPECIFICATION.md" => "  规范文档             : docs/SPECIFICATION.md",
+        "unknown schema '{name}' (expected bundle, event, finding, manifest, collection or all)" => {
+            "未知的 schema '{name}'（可选：bundle、event、finding、manifest、collection 或 all）"
+        }
+        "--require-plugin-signature requires --plugin-signature and --plugin-public-key" => {
+            "--require-plugin-signature 需要同时提供 --plugin-signature 与 --plugin-public-key"
+        }
+        "WASM plugin signature verified" => "WASM 插件签名校验通过",
+        "WASM plugin signature verification failed" => "WASM 插件签名校验失败",
+        "  status     : {v}" => "  状态       : {v}",
+        "  trusted key: {v}" => "  可信公钥   : {v}",
+        "  detail     : {v}" => "  详情       : {v}",
+        "match" => "匹配",
+        "mismatch" => "不匹配",
         "error[{code}]: {message}" => "错误[{code}]：{message}",
         _ => return None,
     })

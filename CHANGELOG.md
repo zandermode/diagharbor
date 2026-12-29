@@ -2,6 +2,23 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] — 2026-12-29
+
+Open standard — the second stage of the product roadmap: versioned format specification, plugin SDK and stable developer API.
+
+### Added
+
+- **Format specification v1.0** (`docs/SPECIFICATION.md`, `diag_core::SPEC_VERSION = "1.0"`) — normative specification of the DiagHarbor formats: version inventory, versioning and compatibility rules (IR major/minor rejection, collection schema, plugin ABI, adapter identity, report format), Unified Diagnostic IR trust/provenance rules, DiagHarbor Collection v1 layout and manifest, producer-reported redaction-claim semantics, evidence manifest, report documents, adapter/plugin contracts and conformance requirements.
+- **Collection JSON Schema** (`schemas/collection.schema.json`) — bundled as `diag_schema::SchemaKind::Collection` with `validate_collection_value`; `diag_schema::SchemaKind::all()` / `parse()` enumerate and resolve the five bundled schemas; generated `collection.json` is validated against the schema in `diag-collect` tests.
+- **`diag-harbor spec` and `diag-harbor schema`** — `spec [--json]` prints the version inventory (`spec_version`, IR schema, collection schema, adapter API, plugin ABI, report format, bundled schema names); `schema [NAME|all]` prints a bundled JSON Schema or all of them as a JSON object (localized help).
+- **Guest WebAssembly plugin SDK** (`crates/diag-plugin-sdk`) — typed ABI v1 request/response documents (`FileEntry`, `FileContent`, `DetectRequest`, `ParseRequest`, `InfoResponse`, `DetectResponse`, `PluginStatus`), the `Plugin` trait, `handle_request` dispatcher and the `export_plugin!` macro that emits `diagharbor_abi_version` / `diagharbor_alloc` / `diagharbor_run` on `wasm32` targets; depends only on `serde` and `serde_json` so plugins have zero host imports.
+- **Reference guest plugin** (`crates/diag-plugin-example`) — toy Acme WASM capsule format (`acme-wasm.json` at the archive root); builds for `wasm32-unknown-unknown` (~190 KB, no imports) and imports through the real sandboxed runtime (`--plugin`), returning a schema-valid IR bundle with a finding. Host-target unit tests cover info/detect/parse and schema validation.
+- **Plugin signature policy** — `diag-harbor plugin-verify <WASM> --signature <JSON> --public-key <KEY>` verifies a detached Ed25519 signature over the exact module bytes without loading it (exit 0 valid, exit 6 invalid/key mismatch/malformed, exit 3 missing file; `--json` output); global `--require-plugin-signature` rejects any `--plugin` that is not verified by `--plugin-signature` + `--plugin-public-key` (exit 5).
+- **Developer API facade crate** (`crates/diagharbor`, `API_VERSION = "1.0"`) — stable curated API: `open_bundle`, `open_bundle_with_options`, `open_bundle_with_registry`, `search_bundle`, `build_timeline`, `compare_bundles`, `merge_bundles`, `report::render` (`ReportRequest` / `ReportFormat`, redaction on by default), `collect::*`, `analysis::*`, `adapters::*`; documented in `docs/DEVELOPER_API.md`.
+- **Documentation** — `docs/SPECIFICATION.md`, `docs/DEVELOPER_API.md`; `docs/ADAPTER_SDK.md` guest SDK / signature-policy sections; README (English and Chinese) and ROADMAP (stage 2 → Done, Phase 7) updated.
+- **Tests** — `diag-plugin-sdk` (6 unit tests), `diag-plugin-example` (5 unit tests), `diagharbor` (2 integration tests + 1 doctest), `diag-schema` collection schema tests, CLI integration tests for `spec`, `schema`, `plugin-verify` and `--require-plugin-signature`.
+- **Version metadata** bumped to **0.7.0** (`Cargo.toml`, desktop `Cargo.toml`, `tauri.conf.json`, `package.json`, `package-lock.json`, both `Cargo.lock` files, `docs/FORMAT_SUPPORT.md`).
+
 ## [0.6.0] — 2026-12-29
 
 Local system collection (`diag-harbor collect`) — the first stage of the product roadmap.
@@ -272,7 +289,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/zandermode/diagharbor/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/zandermode/diagharbor/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/zandermode/diagharbor/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/zandermode/diagharbor/compare/v0.5.1...v0.5.2

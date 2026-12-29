@@ -26,6 +26,7 @@ diag-merge.workspace = true
 diag-notebook.workspace = true
 diag-redact.workspace = true
 diag-report.workspace = true
+diag-schema.workspace = true
 diag-search.workspace = true
 diag-store.workspace = true
 diag-timeline.workspace = true

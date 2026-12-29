@@ -9,7 +9,7 @@ The four product stages from the original plan map onto this roadmap as follows:
 | Stage | Scope | Status |
 | --- | --- | --- |
 | 1. Diagnostic tool | Cross-platform CLI, system collection, log redaction, diagnostic bundle export | **Done** — `diag-harbor` CLI (inspect, search, timeline, diff, verify, export, …), system collection `diag-collect` + `diag-harbor collect` (v0.6.0), `diag-redact` default redaction, offline HTML/Markdown/JSON reports |
-| 2. Open standard | Diagnostic bundle format specification, plugin SDK, developer API | **Partial** — Unified IR JSON Schema, FORMAT_SUPPORT / ADAPTER_SDK / DATA_MODEL documents, sandboxed WASM plugin runtime (ABI v1) and `AdapterRegistry::register` exist; a formally versioned public specification and a stable developer API are planned |
+| 2. Open standard | Diagnostic bundle format specification, plugin SDK, developer API | **Done** — versioned [SPECIFICATION.md](SPECIFICATION.md) v1.0 (IR, DiagHarbor Collection, manifest, report, plugin ABI), JSON Schemas incl. `collection.schema.json` (`diag-harbor spec` / `schema`), guest plugin SDK `diag-plugin-sdk` + reference guest plugin `diag-plugin-example`, `plugin-verify` / `--require-plugin-signature`, stable developer API facade crate `diagharbor` ([DEVELOPER_API.md](DEVELOPER_API.md)) (v0.7.0) |
 | 3. Developer ecosystem | GitHub Issues, GitLab, Jira integrations; one-click diagnostic bundles from third-party apps | **Planned** |
 | 4. Team infrastructure | Self-hosted diagnostic center, team permissions, bundle management and fault analysis | **Planned** |
 
@@ -78,7 +78,7 @@ The four product stages from the original plan map onto this roadmap as follows:
 ## Phase 5 — CLI · Done
 
 - [x] `diag-harbor --version/--help`
-- [x] `inspect`, `files`, `search`, `timeline`, `diff`, `manifest`, `verify`, `export`, `collect`, `adapters`, `keygen`, `plugin-sign`, `merge`, `nested`, `notebook` (`add` / `list` / `run` / `delete`)
+- [x] `inspect`, `files`, `search`, `timeline`, `diff`, `manifest`, `verify`, `export`, `collect`, `spec`, `schema`, `plugin-verify`, `adapters`, `keygen`, `plugin-sign`, `merge`, `nested`, `notebook` (`add` / `list` / `run` / `delete`)
 - [x] `collect` (v0.6.0): local, read-only system collection into a DiagHarbor Collection (directory or `.zip`) — host/OS/hardware facts, processes, network interfaces and DNS, `--log` / `--system-logs` tail capture (`--max-log-bytes`), default redaction (`--no-redact`), overwrite protection (`--force`), `--json` summary, localized help/output; the output imports back through the `diagharbor-collect` adapter
 - [x] `manifest --sign-key [--signature-out]`, `verify --signature [--public-key]`, `export --template --organization --footer --accent`, global `--archive-passphrase-env`, `--plugin-signature` / `--plugin-public-key`, `keygen` / `manifest --passphrase-env`
 - [x] `--json` for every command; JSON errors on stderr
@@ -103,6 +103,16 @@ The four product stages from the original plan map onto this roadmap as follows:
 - [x] GitHub Actions CI (Rust checks, frontend checks, multi-OS builds, headless desktop smoke test, Linux GUI E2E under xvfb)
 - [x] Windows NSIS installer build configuration (`npm run tauri build -- --bundles nsis`)
 
+## Phase 7 — Open standard (v0.7.0) · Done
+
+- [x] Normative format specification v1.0 (`docs/SPECIFICATION.md`): version inventory, versioning and compatibility rules, Unified Diagnostic IR trust/provenance rules, DiagHarbor Collection v1 layout and manifest, redaction-claim semantics, evidence manifest, report documents, adapter/plugin contracts, conformance
+- [x] `schemas/collection.schema.json` bundled as `diag_schema::SchemaKind::Collection` (`validate_collection_value`); generated `collection.json` is validated against it in `diag-collect` tests
+- [x] `diag-harbor spec [--json]` prints the version inventory (`spec_version`, IR/collection schema versions, adapter API, plugin ABI, report format, bundled schemas); `diag-harbor schema [NAME|all]` prints any bundled JSON Schema
+- [x] Guest-side WebAssembly plugin SDK `crates/diag-plugin-sdk` (typed ABI v1 request/response documents, `Plugin` trait, `handle_request`, `export_plugin!` macro; depends only on serde/serde_json)
+- [x] Reference guest plugin `crates/diag-plugin-example` (toy Acme WASM capsule) that builds for `wasm32-unknown-unknown` with zero host imports and loads in the real sandboxed runtime
+- [x] Plugin signature policy: `diag-harbor plugin-verify <WASM> --signature --public-key` (exit 6 on failure) and global `--require-plugin-signature` to reject unsigned plugins
+- [x] Stable developer API facade crate `crates/diagharbor` (`API_VERSION` 1.0): `open_bundle*`, `search_bundle`, `build_timeline`, `compare_bundles`, `merge_bundles`, `report::render`, `collect::*`, `analysis::*`, `adapters::*`; documented in `docs/DEVELOPER_API.md`
+
 ## Future work
 
 ### Near term
@@ -117,7 +127,7 @@ The four product stages from the original plan map onto this roadmap as follows:
 
 ### Medium term
 
-- [x] **WASM plugin isolation** — runtime-loaded third-party adapters with zero host imports, fresh store per call, fuel/memory/input/output limits, hard 30 s wall-clock deadline in CLI/desktop (helper `diagharbor-plugin-runner` subprocess killed at the deadline; soft worker-thread fallback for library embedders), bounded probe reads, host-side IR sanitisation and schema validation; CLI `--plugin` and desktop Settings page (load/remove, persisted records re-validated at start-up). (Partial — detached Ed25519 plugin signatures can be verified against an expected public key but unsigned plugins are still accepted. See [ADAPTER_SDK.md](ADAPTER_SDK.md#webassembly-plugin-runtime-abi-v1).)
+- [x] **WASM plugin isolation** — runtime-loaded third-party adapters with zero host imports, fresh store per call, fuel/memory/input/output limits, hard 30 s wall-clock deadline in CLI/desktop (helper `diagharbor-plugin-runner` subprocess killed at the deadline; soft worker-thread fallback for library embedders), bounded probe reads, host-side IR sanitisation and schema validation; CLI `--plugin` and desktop Settings page (load/remove, persisted records re-validated at start-up). Guest SDK `diag-plugin-sdk` and reference plugin `diag-plugin-example` (v0.7.0). (Partial — detached Ed25519 plugin signatures can be verified against an expected public key and the CLI can require them with `--require-plugin-signature`; by default unsigned plugins are still accepted and the desktop has no mandatory-signature toggle. See [ADAPTER_SDK.md](ADAPTER_SDK.md#webassembly-plugin-runtime-abi-v1).)
 - [x] **Nested archive inspection** — in-memory readers for nested ZIP/7z/TAR/TAR.GZ/TAR.XZ with explicit depth/total/size budgets and the same name/symlink/ratio checks; CLI `nested` and desktop Nested page list candidates and preview a bounded file. (Done — core + CLI + desktop.)
 - [x] **Encrypted archive support** — AES-encrypted ZIP entries (AE-1/AE-2) and AES-256 encrypted 7z archives (content and headers) decrypted in memory with a passphrase (CLI `--archive-passphrase-env`, desktop Import passphrase kept in session memory), including nested archives. (Partial — ZipCrypto is rejected explicitly because the `zip` crate documents its ZipCrypto decryption as unreviewed and potentially insecure; other encrypted containers (RAR, encrypted TAR variants) are unsupported.)
 - [x] **More adapters** — SUSE `supportconfig` (supportutils 3.x) added as `beta` from upstream source with synthetic fixtures. (Partial — still planned: `journalctl` bundles, Kubernetes `kubectl cluster-info dump`, Docker `docker save` diagnostics, Windows `Get-ComputerInfo`/`msinfo` bundles; each requires upstream verification first.)

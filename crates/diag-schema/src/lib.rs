@@ -11,6 +11,7 @@ pub const BUNDLE_SCHEMA: &str = include_str!("../../../schemas/diagnostic-bundle
 pub const EVENT_SCHEMA: &str = include_str!("../../../schemas/diagnostic-event.schema.json");
 pub const FINDING_SCHEMA: &str = include_str!("../../../schemas/diagnostic-finding.schema.json");
 pub const MANIFEST_SCHEMA: &str = include_str!("../../../schemas/manifest.schema.json");
+pub const COLLECTION_SCHEMA: &str = include_str!("../../../schemas/collection.schema.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SchemaKind {
@@ -18,15 +19,40 @@ pub enum SchemaKind {
     Event,
     Finding,
     Manifest,
+    Collection,
 }
 
 impl SchemaKind {
+    /// Every bundled schema, in documentation order.
+    pub fn all() -> [SchemaKind; 5] {
+        [
+            SchemaKind::Bundle,
+            SchemaKind::Event,
+            SchemaKind::Finding,
+            SchemaKind::Manifest,
+            SchemaKind::Collection,
+        ]
+    }
+
+    /// Parse a schema name (short or file-stem form).
+    pub fn parse(name: &str) -> Option<SchemaKind> {
+        match name {
+            "bundle" | "diagnostic-bundle" => Some(SchemaKind::Bundle),
+            "event" | "diagnostic-event" => Some(SchemaKind::Event),
+            "finding" | "diagnostic-finding" => Some(SchemaKind::Finding),
+            "manifest" => Some(SchemaKind::Manifest),
+            "collection" => Some(SchemaKind::Collection),
+            _ => None,
+        }
+    }
+
     pub fn raw(&self) -> &'static str {
         match self {
             Self::Bundle => BUNDLE_SCHEMA,
             Self::Event => EVENT_SCHEMA,
             Self::Finding => FINDING_SCHEMA,
             Self::Manifest => MANIFEST_SCHEMA,
+            Self::Collection => COLLECTION_SCHEMA,
         }
     }
 
@@ -36,6 +62,7 @@ impl SchemaKind {
             Self::Event => "diagnostic-event",
             Self::Finding => "diagnostic-finding",
             Self::Manifest => "manifest",
+            Self::Collection => "collection",
         }
     }
 }
@@ -44,6 +71,7 @@ static BUNDLE_VALIDATOR: OnceLock<Validator> = OnceLock::new();
 static EVENT_VALIDATOR: OnceLock<Validator> = OnceLock::new();
 static FINDING_VALIDATOR: OnceLock<Validator> = OnceLock::new();
 static MANIFEST_VALIDATOR: OnceLock<Validator> = OnceLock::new();
+static COLLECTION_VALIDATOR: OnceLock<Validator> = OnceLock::new();
 
 fn compile(kind: SchemaKind) -> DiagResult<&'static Validator> {
     let cell = match kind {
@@ -51,6 +79,7 @@ fn compile(kind: SchemaKind) -> DiagResult<&'static Validator> {
         SchemaKind::Event => &EVENT_VALIDATOR,
         SchemaKind::Finding => &FINDING_VALIDATOR,
         SchemaKind::Manifest => &MANIFEST_VALIDATOR,
+        SchemaKind::Collection => &COLLECTION_VALIDATOR,
     };
     if let Some(v) = cell.get() {
         return Ok(v);
@@ -176,6 +205,11 @@ pub fn validate_manifest_value(value: &Value) -> DiagResult<()> {
     validate_value(SchemaKind::Manifest, value)
 }
 
+/// Validate a `collection.json` document against the bundled collection schema.
+pub fn validate_collection_value(value: &Value) -> DiagResult<()> {
+    validate_value(SchemaKind::Collection, value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,6 +273,7 @@ mod tests {
             SchemaKind::Event,
             SchemaKind::Finding,
             SchemaKind::Manifest,
+            SchemaKind::Collection,
         ] {
             compile(kind).unwrap();
         }

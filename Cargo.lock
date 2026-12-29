@@ -647,7 +647,7 @@ dependencies = [
 
 [[package]]
 name = "diag-adapter-example"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-adapters",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "diag-adapter-wasm"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-adapters",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "diag-adapters"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-archive",
@@ -698,7 +698,7 @@ dependencies = [
 
 [[package]]
 name = "diag-archive"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-core",
@@ -716,7 +716,7 @@ dependencies = [
 
 [[package]]
 name = "diag-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "clap",
@@ -731,6 +731,7 @@ dependencies = [
  "diag-notebook",
  "diag-redact",
  "diag-report",
+ "diag-schema",
  "diag-search",
  "diag-store",
  "diag-timeline",
@@ -743,11 +744,12 @@ dependencies = [
 
 [[package]]
 name = "diag-collect"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-core",
  "diag-redact",
+ "diag-schema",
  "hex",
  "serde",
  "serde_json",
@@ -758,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "diag-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "hex",
@@ -771,7 +773,7 @@ dependencies = [
 
 [[package]]
 name = "diag-diff"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-archive",
@@ -786,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "diag-evidence"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -806,7 +808,7 @@ dependencies = [
 
 [[package]]
 name = "diag-merge"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-core",
@@ -815,7 +817,7 @@ dependencies = [
 
 [[package]]
 name = "diag-notebook"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-archive",
@@ -829,7 +831,7 @@ dependencies = [
 
 [[package]]
 name = "diag-parser"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-core",
@@ -841,8 +843,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "diag-plugin-example"
+version = "0.7.0"
+dependencies = [
+ "diag-core",
+ "diag-plugin-sdk",
+ "diag-schema",
+ "serde_json",
+]
+
+[[package]]
+name = "diag-plugin-sdk"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "diag-redact"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "diag-core",
  "hex",
@@ -853,7 +873,7 @@ dependencies = [
 
 [[package]]
 name = "diag-report"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-core",
@@ -866,7 +886,7 @@ dependencies = [
 
 [[package]]
 name = "diag-schema"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-core",
@@ -876,7 +896,7 @@ dependencies = [
 
 [[package]]
 name = "diag-search"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "diag-archive",
  "diag-core",
@@ -887,7 +907,7 @@ dependencies = [
 
 [[package]]
 name = "diag-store"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-core",
@@ -903,7 +923,7 @@ dependencies = [
 
 [[package]]
 name = "diag-tests"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-adapters",
@@ -931,11 +951,30 @@ dependencies = [
 
 [[package]]
 name = "diag-timeline"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "diag-core",
  "serde",
+]
+
+[[package]]
+name = "diagharbor"
+version = "0.7.0"
+dependencies = [
+ "diag-adapters",
+ "diag-archive",
+ "diag-collect",
+ "diag-core",
+ "diag-diff",
+ "diag-merge",
+ "diag-redact",
+ "diag-report",
+ "diag-search",
+ "diag-timeline",
+ "serde_json",
+ "tempfile",
+ "zip",
 ]
 
 [[package]]
