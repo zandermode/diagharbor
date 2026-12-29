@@ -126,13 +126,13 @@ Client-side mapping in `CenterClient` (and therefore `diag-harbor center`): 401/
 
 ### Bundle ids and deduplication
 
-A bundle id is `bnd-` followed by the first 16 hex characters of the archive's SHA-256 (`bnd-0123456789abcdef`). Uploading bytes whose id already exists returns `200` with `duplicate: true` and the existing record without storing a second copy. The stored `name` defaults to the uploaded file name, is sanitized to a safe display name (path separators and control characters removed, length bounded), and never influences the storage path.
+A bundle id is `bnd-` followed by the first 16 hex characters of the archive's SHA-256 (`bnd-0123456789abcdef`). Uploading bytes whose id already exists returns `200` with `duplicate: true` and the existing record without storing a second copy. The stored `name` defaults to the uploaded file name and is sanitized to a safe display name: the last path segment is kept, only ASCII letters, digits and `. _ - +` survive, the result is bounded to 128 characters, and it never influences the storage path.
 
 ## Storage layout
 
 ```
 <data-dir>/
-  index.json                 bundle records (written atomically via a temp file + rename)
+  index.json                 bundle records (rewritten on every change)
   users.json                 users with SHA-256 token hashes (default; override with --users)
   bundles/
     bnd-<16 hex>/
