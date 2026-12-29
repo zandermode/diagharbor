@@ -80,7 +80,6 @@ jobs:
 
   desktop-build:
     name: Desktop build (${{ matrix.os }})
-    needs: [rust, frontend]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -160,7 +159,6 @@ jobs:
 
   desktop-e2e-linux:
     name: Desktop GUI E2E (Linux, xvfb)
-    needs: [rust, frontend]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

@@ -2,6 +2,15 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] — 2026-12-29
+
+CI resilience patch.
+
+### Changed
+
+- **CI jobs decoupled** — `desktop-build` and `desktop-e2e-linux` in `.github/workflows/ci.yml` no longer wait on the `rust` matrix (or `frontend`). On the v0.5.0 run, GitHub-hosted macOS runners were unavailable (`The job was not acquired by Runner of type hosted even after multiple attempts`, due to macOS arm64 capacity constraints), which cancelled `Rust (macos-latest)` and caused every dependent desktop job — including the new Linux GUI E2E — to be skipped. Each job now runs and reports independently; a macOS runner outage no longer blocks Windows/Linux desktop builds or the Linux GUI E2E, and the overall workflow still fails if any job fails.
+- **Version metadata** bumped to **0.5.1** (`Cargo.toml`, desktop `Cargo.toml`, `tauri.conf.json`, `package.json`, `package-lock.json`, `docs/FORMAT_SUPPORT.md`). No application code changed since 0.5.0.
+
 ## [0.5.0] — 2026-12-29
 
 Backend/CLI localization, lazy language pack and cross-platform verification.
@@ -225,7 +234,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/zandermode/diagharbor/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/zandermode/diagharbor/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/zandermode/diagharbor/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/zandermode/diagharbor/compare/v0.4.0...v0.4.1
