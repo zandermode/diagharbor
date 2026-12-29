@@ -8,7 +8,6 @@ export const settingsZh: Record<string, string> = {
   "must be html, markdown or json": "必须为 html、markdown 或 json",
   'Setting "{key}" {problem}.': "设置“{key}”{problem}。",
   "Nothing to save — preferences already match the stored values.": "没有需要保存的内容——偏好设置已与存储值一致。",
-  "Saved {count} preference(s).": "已保存 {count} 项偏好设置。",
   "Saved {count} preference(s). Some take effect the next time the relevant view is opened.":
     "已保存 {count} 项偏好设置。部分设置将在下次打开相关视图时生效。",
   "Reset all DiagHarbor preferences to their defaults?": "确定将 DiagHarbor 的所有偏好设置恢复为默认值吗？",

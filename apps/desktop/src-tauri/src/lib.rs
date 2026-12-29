@@ -16,7 +16,9 @@ use diag_archive::{
     ArchiveReader, EntryKind, MAX_RANGE_LENGTH,
 };
 use diag_core::{
-    DiagError, DiagResult, DiagnosticBundle, EventKind, FileRecord, Severity, APP_NAME, APP_VERSION,
+    i18n::{self, Lang},
+    DiagError, DiagResult, DiagnosticBundle, EventKind, FileRecord, Severity, APP_NAME,
+    APP_VERSION,
 };
 use diag_diff::{diff_bundles_with_options, BundleDiff, DiffOptions};
 use diag_evidence::{
@@ -45,7 +47,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -66,6 +68,29 @@ const WASM_PLUGIN_PREFIX: &str = "wasm_plugin:";
 // ---------------------------------------------------------------------------
 // State and errors
 // ---------------------------------------------------------------------------
+
+/// Presentation language selected by the frontend (`set_language`). Stored in
+/// a process-wide atomic because Tauri commands run on several worker threads.
+/// The canonical IR and database rows are never rewritten; only DTOs, error
+/// messages and derived copy are localized when they cross the IPC boundary.
+static BACKEND_LANG: AtomicU8 = AtomicU8::new(0);
+
+fn current_lang() -> Lang {
+    match BACKEND_LANG.load(Ordering::Relaxed) {
+        1 => Lang::ZhCn,
+        _ => Lang::En,
+    }
+}
+
+fn set_current_lang(lang: Lang) {
+    BACKEND_LANG.store(
+        match lang {
+            Lang::En => 0,
+            Lang::ZhCn => 1,
+        },
+        Ordering::Relaxed,
+    );
+}
 
 pub struct LoadedPlugin {
     adapter: Arc<WasmAdapter>,
@@ -180,7 +205,7 @@ impl AppState {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct ApiError {
     pub code: String,
     pub message: String,
@@ -195,11 +220,31 @@ impl ApiError {
     }
 }
 
+impl Serialize for ApiError {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut state = serializer.serialize_struct("ApiError", 2)?;
+        state.serialize_field("code", &self.code)?;
+        // Messages created with `ApiError::new` are authored in English; known
+        // ones are translated here using the active UI language. Messages from
+        // `DiagError` are already localized at conversion time, and unknown
+        // strings pass through unchanged.
+        state.serialize_field(
+            "message",
+            &i18n::localize_text(current_lang(), &self.message),
+        )?;
+        state.end()
+    }
+}
+
 impl From<DiagError> for ApiError {
     fn from(err: DiagError) -> Self {
         Self {
             code: err.code().to_string(),
-            message: err.to_string(),
+            message: err.localized(current_lang()),
         }
     }
 }
@@ -817,6 +862,17 @@ fn get_app_info(state: State<'_, AppState>) -> AppInfo {
     }
 }
 
+/// Set the language used for backend-authored DTO copy and error messages.
+/// The frontend calls this before its first data command and whenever the
+/// user switches languages. Stored data remains canonical English.
+#[tauri::command]
+fn set_language(language: String) -> ApiResult<()> {
+    let lang = Lang::parse(&language)
+        .ok_or_else(|| ApiError::new("E_PARSE", format!("unsupported language '{language}'")))?;
+    set_current_lang(lang);
+    Ok(())
+}
+
 #[tauri::command]
 fn list_adapters(state: State<'_, AppState>) -> ApiResult<Vec<AdapterDto>> {
     let registry = AdapterRegistry::new();
@@ -848,7 +904,7 @@ fn list_adapters(state: State<'_, AppState>) -> ApiResult<Vec<AdapterDto>> {
             };
             AdapterDto {
                 id: a.id().to_string(),
-                name: a.name().to_string(),
+                name: i18n::localize_adapter_name(current_lang(), a.name()),
                 version: a.version().to_string(),
                 status: a.status().as_str().to_string(),
                 supported_versions,
@@ -1146,7 +1202,7 @@ async fn import_bundle(
                     job_id: emit_job.clone(),
                     stage: p.stage.as_str().to_string(),
                     percent: p.percent,
-                    message: p.message,
+                    message: i18n::localize_text(current_lang(), &p.message),
                 },
             );
         },
@@ -1183,12 +1239,21 @@ async fn import_bundle(
             }
         }
     }
-    Ok(bundle.summary())
+    let mut summary = bundle.summary();
+    i18n::localize_summary_derived(current_lang(), &mut summary);
+    Ok(summary)
 }
 
 #[tauri::command]
 fn check_bundle_updates(state: State<'_, AppState>) -> ApiResult<Vec<SourceCheck>> {
-    state.with_store(|s| s.check_bundle_sources())
+    let mut checks = state.with_store(|s| s.check_bundle_sources())?;
+    let lang = current_lang();
+    for check in &mut checks {
+        if let Some(detail) = &check.detail {
+            check.detail = Some(i18n::localize_text(lang, detail));
+        }
+    }
+    Ok(checks)
 }
 
 #[tauri::command]
@@ -1208,12 +1273,19 @@ fn cancel_import(state: State<'_, AppState>, job_id: String) -> ApiResult<bool> 
 
 #[tauri::command]
 fn list_bundles(state: State<'_, AppState>) -> ApiResult<Vec<StoredBundle>> {
-    state.with_store(|s| s.list_bundles())
+    let mut bundles = state.with_store(|s| s.list_bundles())?;
+    let lang = current_lang();
+    for bundle in &mut bundles {
+        i18n::localize_summary_derived(lang, &mut bundle.summary);
+    }
+    Ok(bundles)
 }
 
 #[tauri::command]
 async fn get_bundle(state: State<'_, AppState>, bundle_id: String) -> ApiResult<DiagnosticBundle> {
-    state.load_bundle(&bundle_id)
+    let mut bundle = state.load_bundle(&bundle_id)?;
+    i18n::localize_bundle_derived(current_lang(), &mut bundle);
+    Ok(bundle)
 }
 
 #[tauri::command]
@@ -1747,7 +1819,13 @@ async fn merge_bundles(
         window_seconds,
         max_events,
     };
-    Ok(core_merge_bundles(&bundles, &labels, &options))
+    let mut merged = core_merge_bundles(&bundles, &labels, &options);
+    let lang = current_lang();
+    for item in &mut merged.findings {
+        item.finding = i18n::localize_finding(lang, &item.finding);
+    }
+    i18n::localize_text_list(lang, &mut merged.notes);
+    Ok(merged)
 }
 
 // ---------------------------------------------------------------------------
@@ -1980,7 +2058,8 @@ async fn export_report(
     state: State<'_, AppState>,
     request: ExportReportRequest,
 ) -> ApiResult<ExportResult> {
-    let bundle = state.load_bundle(&request.bundle_id)?;
+    let mut bundle = state.load_bundle(&request.bundle_id)?;
+    i18n::localize_bundle_derived(current_lang(), &mut bundle);
     let format = request.format.to_ascii_lowercase();
     if !matches!(format.as_str(), "html" | "markdown" | "json") {
         return Err(ApiError::new(
@@ -2222,7 +2301,7 @@ async fn run_notebook(
         max_hits: request.max_hits.unwrap_or(200).clamp(1, 10_000),
         max_events: request.max_events.unwrap_or(500).clamp(1, 100_000),
     };
-    core_run_notebook(
+    let mut result = core_run_notebook(
         &notebook.id,
         &notebook.name,
         &notebook.query,
@@ -2230,12 +2309,108 @@ async fn run_notebook(
         reader.as_ref(),
         &options,
     )
-    .map_err(ApiError::from)
+    .map_err(ApiError::from)?;
+    let lang = current_lang();
+    if let Some(findings) = &mut result.findings {
+        for finding in findings {
+            *finding = i18n::localize_finding(lang, finding);
+        }
+    }
+    i18n::localize_text_list(lang, &mut result.notes);
+    Ok(result)
 }
 
 // ---------------------------------------------------------------------------
 // Application entry
 // ---------------------------------------------------------------------------
+
+/// Headless self-test of the desktop backend, used by `diagharbor-desktop
+/// --smoke-test` on CI runners without a display server. It exercises the same
+/// shared crates the GUI uses (adapter registry, bundle import, report
+/// rendering, local store and localization) and prints a JSON result. It never
+/// opens a window and never touches user data (it uses a throw-away temp dir).
+pub fn smoke_test() -> i32 {
+    let lang = Lang::from_env().unwrap_or(Lang::En);
+    set_current_lang(lang);
+    let result = (|| -> DiagResult<serde_json::Value> {
+        let registry = AdapterRegistry::new();
+        let adapters = registry.adapters().len();
+        if adapters == 0 {
+            return Err(DiagError::Other("no adapters registered".into()));
+        }
+        let work = std::env::temp_dir().join(format!(
+            "diagharbor-smoke-{}-{}",
+            std::process::id(),
+            Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        let bundle_dir = work.join("bundle");
+        let data_dir = work.join("data");
+        std::fs::create_dir_all(bundle_dir.join("etc"))?;
+        std::fs::create_dir_all(bundle_dir.join("var").join("log"))?;
+        std::fs::create_dir_all(&data_dir)?;
+        std::fs::write(
+            bundle_dir.join("etc").join("os-release"),
+            "NAME=\"Smoke Linux\"\nID=smoke\nVERSION_ID=\"1\"\nPRETTY_NAME=\"Smoke Linux 1\"\n",
+        )?;
+        std::fs::write(bundle_dir.join("etc").join("hostname"), "smoke-host\n")?;
+        std::fs::write(
+            bundle_dir.join("var").join("log").join("app.log"),
+            "2025-01-01T00:00:01Z INFO starting\n2025-01-01T00:00:02Z ERROR database connection refused\n2025-01-01T00:00:03Z ERROR retry failed\n2025-01-01T00:00:04Z ERROR giving up\n",
+        )?;
+        let options = ImportOptions::default();
+        let bundle = import_bundle_with_registry(&bundle_dir, &options, &registry, |_| {})?;
+        if bundle.metadata.bundle_id.is_empty() {
+            return Err(DiagError::Other("imported bundle has no id".into()));
+        }
+        let report_options = ReportOptions::default();
+        let markdown = render_markdown(&bundle, &report_options)?;
+        let html = render_html(&bundle, &report_options)?;
+        if !html.starts_with("<!DOCTYPE html>") {
+            return Err(DiagError::Other("HTML report has no doctype".into()));
+        }
+        let store = Store::open(data_dir.join("diagharbor.db"))?;
+        let notebooks = store.list_notebooks()?;
+        let localized_error =
+            DiagError::NotFound("bundle not found: smoke".into()).localized(Lang::ZhCn);
+        if !localized_error.contains("未找到") {
+            return Err(DiagError::Other("Chinese error localization failed".into()));
+        }
+        let summary = bundle.summary();
+        let _ = std::fs::remove_dir_all(&work);
+        Ok(serde_json::json!({
+            "ok": true,
+            "app": APP_NAME,
+            "version": APP_VERSION,
+            "lang": lang.as_str(),
+            "adapters": adapters,
+            "bundle_id": bundle.metadata.bundle_id,
+            "files": summary.file_count,
+            "events": summary.event_count,
+            "findings": summary.finding_count,
+            "report_markdown_bytes": markdown.len(),
+            "report_html_bytes": html.len(),
+            "notebooks": notebooks.len(),
+        }))
+    })();
+    match result {
+        Ok(value) => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string())
+            );
+            0
+        }
+        Err(err) => {
+            let value = serde_json::json!({
+                "ok": false,
+                "error": err.localized(lang).to_string(),
+                "code": err.code(),
+            });
+            eprintln!("{value}");
+            1
+        }
+    }
+}
 
 pub fn run() {
     tauri::Builder::default()
@@ -2323,6 +2498,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
+            set_language,
             list_adapters,
             load_plugin,
             remove_plugin,

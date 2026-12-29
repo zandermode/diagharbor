@@ -3,10 +3,12 @@
 //
 // Requirements (not installed by npm):
 //   - tauri-driver on PATH (cargo install tauri-driver --locked)
-//   - msedgedriver.exe matching the installed WebView2/Edge version, passed via
-//     MSEDGEDRIVER or available on PATH
+//   - Windows: msedgedriver.exe matching the installed WebView2/Edge version,
+//     passed via MSEDGEDRIVER or available on PATH
+//   - Linux: WebKitWebDriver (package webkit2gtk-driver) on PATH and an X
+//     display, e.g. `xvfb-run -a node e2e/desktop-e2e.mjs`
 //   - a built desktop binary, passed via DIAGHARBOR_APP (defaults to
-//     src-tauri/target/release/diagharbor-desktop.exe)
+//     src-tauri/target/release/diagharbor-desktop[.exe])
 //
 // Usage:
 //   node e2e/desktop-e2e.mjs
@@ -23,10 +25,19 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const desktopRoot = path.resolve(here, "..");
+const isWindows = process.platform === "win32";
 const appPath = path.resolve(
-  process.env.DIAGHARBOR_APP ?? path.join(desktopRoot, "src-tauri", "target", "release", "diagharbor-desktop.exe"),
+  process.env.DIAGHARBOR_APP ??
+    path.join(
+      desktopRoot,
+      "src-tauri",
+      "target",
+      "release",
+      isWindows ? "diagharbor-desktop.exe" : "diagharbor-desktop",
+    ),
 );
-const edgeDriver = process.env.MSEDGEDRIVER ?? "msedgedriver";
+const edgeDriver =
+  process.env.MSEDGEDRIVER ?? (isWindows ? "msedgedriver" : "WebKitWebDriver");
 const tauriDriver = process.env.TAURI_DRIVER ?? "tauri-driver";
 const port = Number(process.env.DIAGHARBOR_E2E_PORT ?? 4455);
 const nativePort = port + 1000;

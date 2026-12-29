@@ -12,7 +12,7 @@ DiagHarbor 是一个通用、与格式无关、隐私优先的支持包（suppor
 
 它不是日志查看器，也不是监控工具，而是面向支持工程师、SRE、平台团队和事件响应人员的证据工作台，用于处理来自客户、现场工程师和生产主机的诊断包。
 
-> 状态：**v0.4.2 — 前端代码分割与界面优化。** 桌面端内置可切换的简体中文界面（侧边栏与设置页可随时切换 English / 简体中文，语言偏好保存在本地）；README 提供独立的[英文版](README.md)与中文版。v0.4.x 还包括：页面按需加载（首屏从单个约 559 kB 的包降至约 116 kB 应用代码 + React）、仪表盘表格换行修复、适配器与证据状态徽章中文化。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> 状态：**v0.5.0 — 后端与 CLI 本地化、跨平台验证。** v0.5.0 将简体中文语言包从桌面界面扩展到 Rust 后端与 CLI：桌面后端在展示边界本地化 API 错误、适配器显示名称、内置发现项的标题/描述、限制说明、备注、源检查细节与导入进度，而规范 IR、SQLite 数据与 JSON 键仍保持英文；前端在启动和每次切换语言时同步后端语言。`diag-harbor --lang zh-CN`（或 `DIAGHARBOR_LANG=zh-CN`）可本地化所有命令的 `--help`、人类可读文本输出、详细日志与 CLI 自身错误信息，`--json` 仍保留稳定的英文键。中文词典改为按需加载的独立 chunk，英文用户不再下载它。CI 在 Windows、Linux、macOS 上运行无界面的桌面 `--smoke-test`，并新增在 `xvfb` 下驱动真实 Tauri 应用的 Linux GUI 端到端任务；桌面包元数据（`package.json`、`package-lock.json`、`tauri.conf.json`）统一为 0.5.0。v0.4.x 引入了可切换的简体中文桌面界面、独立的[英文版](README.md)与中文版 README、项目徽章与页面按需加载。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -126,7 +126,13 @@ diag-harbor --plugin C:\plugins\acme-adapter.wasm adapters --json
 # 对插件的 .wasm 原始字节签名，并在加载时验证签名
 diag-harbor plugin-sign C:\plugins\acme-adapter.wasm --sign-key C:\keys\diagharbor.key.json
 diag-harbor --plugin C:\plugins\acme-adapter.wasm --plugin-signature C:\plugins\acme-adapter.wasm.sig.json --plugin-public-key C:\keys\diagharbor.key.json adapters --json
+
+# 本地化 CLI 输出（帮助、文本输出、日志与错误信息）；JSON 保留稳定的英文键
+diag-harbor --lang zh-CN inspect C:\bundles\bundle.zip
+$env:DIAGHARBOR_LANG = "zh-CN"; diag-harbor --help
 ```
+
+CLI 语言可通过全局参数 `--lang <en|zh-CN>` 或环境变量 `DIAGHARBOR_LANG` 指定，默认英文。HTML/Markdown 报告模板的固定标题与标签仍为英文；发现项、限制说明与备注等源自诊断包的内容会在渲染前本地化。确切范围与仍存在的限制见 [docs/LOCALIZATION.md](docs/LOCALIZATION.md)。
 
 笔记本数据库默认位于平台数据目录（Windows 为 `%APPDATA%\dev.diagharbor.workbench\diagharbor.db`），可通过 `--db` 或 `DIAGHARBOR_DB` 覆盖。桌面应用默认将数据库和报告存储在 `%APPDATA%\dev.diagharbor.workbench\`；可设置 `DIAGHARBOR_DATA_DIR` 隔离数据目录（端到端测试使用）。
 
@@ -172,13 +178,24 @@ npm test          # Vitest 组件/单元测试（模拟 Tauri IPC）
 npm run build
 ```
 
-桌面端 WebDriver 端到端测试（Windows，可选——需要 `PATH` 中有 `tauri-driver` 及匹配的 `msedgedriver`）：
+桌面端 WebDriver 端到端测试（Windows 本地使用 `tauri-driver` + 匹配的 `msedgedriver`；Linux 在 CI 中使用 `tauri-driver` + `WebKitWebDriver` 与 `xvfb-run`）：
 
 ```powershell
 cd apps\desktop
 npm run build:e2e     # 使用 src-tauri/tauri.e2e.conf.json 的发布构建（仅测试用远程调试）
 npm run e2e           # node e2e/desktop-e2e.mjs；DIAGHARBOR_APP / MSEDGEDRIVER / TAURI_DRIVER 可覆盖默认值
 ```
+
+无界面后端自检（无需显示服务器；Windows、Linux、macOS 均可运行）：
+
+```powershell
+# Linux/macOS：apps/desktop/src-tauri/target/release/diagharbor-desktop --smoke-test
+# Windows 发布版为 GUI 子系统程序，需通过 Start-Process 捕获输出：
+Start-Process -FilePath apps\desktop\src-tauri\target\release\diagharbor-desktop.exe -ArgumentList '--smoke-test' -Wait -NoNewWindow -RedirectStandardOutput smoke.json
+Get-Content smoke.json
+```
+
+成功时输出 JSON 摘要（`"ok": true`、版本、语言、适配器/文件/事件/发现数量、报告大小）并以 0 退出。
 
 E2E 配置独立于生产 `tauri.conf.json`，仅用于 `build:e2e`；发布前请重新执行普通发布构建（`npm run tauri build`）。详见 [docs/TESTING.md](docs/TESTING.md#desktop-end-to-end-test)。
 
@@ -246,7 +263,7 @@ npm run tauri build -- --bundles nsis
 输出：
 
 - 可执行文件：`apps\desktop\src-tauri\target\release\diagharbor-desktop.exe`
-- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.4.2_x64-setup.exe`
+- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.5.0_x64-setup.exe`
 
 安装包使用按用户安装模式（`currentUser`），标识符为 `dev.diagharbor.workbench`。
 
@@ -258,8 +275,9 @@ Linux 包在 Docker 中构建（`rust:1.100.1-bookworm`、Node 22.24.0、WebKitG
 
 DiagHarbor 对自身不做的能力保持诚实。以下内容在当前代码库中**未实现**或仅部分提供：
 
-- **国际化仅覆盖界面** — 桌面端内置手工维护的简体中文词典（`apps/desktop/src/lib/locales/`，898 个键），侧边栏与设置页均可切换语言；缺失的键会回退到英文原文。后端（Rust）错误信息、诊断细节、源自诊断包的数据（发现标题/描述、适配器名称、限制说明）以及 CLI 输出仍为英文。
-- **平台验证** — 核心、CLI、桌面后端与桌面前端已在 **Windows 11 x64** 上完整构建与测试（含 WebDriver E2E）。Linux Docker 中通过 Rust workspace 与前端检查，并构建了 `.deb`/`.rpm` 包（未在 GUI 中安装或启动）；GitHub Actions 在 Windows、Linux、macOS 上运行 Rust 测试，在 Windows 与 macOS 上运行桌面后端测试与构建；Linux/macOS 桌面应用未经交互式运行验证，macOS 未覆盖 E2E。详见 [docs/TESTING.md](docs/TESTING.md#platform-verification)。
+- **国际化 — 界面、后端错误/派生数据与 CLI 文本；报告模板与第三方内容仍为英文** — 桌面界面内置手工维护的简体中文词典（`apps/desktop/src/lib/locales/`，约 980 个键，作为按需加载的 `zh-CN` chunk 输出），侧边栏与设置页均可切换语言。桌面后端本地化 API 错误、适配器显示名称、内置发现项标题/描述、限制说明、备注、源检查细节与导入进度；CLI 通过 `--lang zh-CN` 或 `DIAGHARBOR_LANG` 本地化 `--help`、人类可读输出、日志与 CLI 自身错误。**未本地化**：HTML/Markdown 报告模板的固定标题与标签、原始日志/文件内容、导入的第三方诊断包自带的发现项、操作系统/软件包/服务名称、部分 Rust/OS/SQLite 底层错误细节，以及 clap 内置解析错误措辞（常见短语除外）。`--json` 输出保留英文键与枚举值。详见 [docs/LOCALIZATION.md](docs/LOCALIZATION.md)。
+- **前端产物体积** — 页面 chunk 与中文词典均按需加载，首屏与每个用户只加载所需内容：英文用户下载入口（`index` 约 48 kB、React 19 运行时约 223 kB、`tauri` 约 1.4 kB、CSS 约 30 kB；gzip 合计约 93 kB），且永远不会下载 `zh-CN-*.js`（约 68 kB 原始 / 约 26.6 kB gzip）；中文用户按需追加该 chunk。**全部**输出 chunk 合计约 596 kB 原始 / 约 186 kB gzip；代码拆分不会缩小安装包内所有 chunk 的总和（两种语言与 React 运行时都会随包发布），但会减少单个用户实际下载的字节数。v0.5.0 已清理未使用的词典键；进一步缩减需要移除语言包或替换 React 运行时。
+- **平台验证 — Windows 完整验证；Linux 与 macOS 在 CI 中完成无界面验证，Linux GUI E2E 在 CI 的 xvfb 下运行；未在物理 macOS/Linux 桌面硬件上验证** — 核心、CLI、桌面后端与桌面前端已在 **Windows 11 x64** 上构建与测试，包括 WebDriver E2E 脚本与无界面 `diagharbor-desktop --smoke-test`。GitHub Actions CI 在 Windows、Linux、macOS 上运行 Rust workspace 测试（fmt、clippy `-D warnings`、测试）、前端检查、桌面后端测试、应用打包与无界面 `--smoke-test`，并新增 Linux GUI 端到端任务（`desktop-e2e-linux`）：构建 Tauri 应用，并在 `xvfb-run` 下通过 `tauri-driver`/`WebKitWebDriver` 驱动真实应用。Linux 与 macOS 的验证路径是这些 CI 任务，**不能替代**在物理 Linux/macOS 机器上运行安装包——当前环境没有 macOS 主机，也没有 Linux 桌面。`tauri-driver` 不支持 macOS（WKWebView 无 WebDriver），因此 macOS 仅由无界面冒烟测试与后端/前端测试覆盖。详见 [docs/TESTING.md](docs/TESTING.md#platform-verification)。
 - **WASM 插件隔离（部分）** — 运行时、CLI `--plugin` 与桌面设置页加载均已实现并测试；分离式 Ed25519 插件签名可验证，但未签名插件仍被接受；插件签名复用本地密钥文件信任模型，而非 PKI。ABI 为基于线性内存的 JSON，而非 WASI。
 - **签名清单（部分）** — 支持 Ed25519 分离签名与验证（CLI 与桌面证据页）；密钥为本地文件，不是 PKI 或透明日志；密钥默认不加密（可选口令保护）。未提供或未固定预期公钥时，有效签名仍保持 `not_verified`。
 - **加密归档（部分）** — 支持带口令读取 AES 加密 ZIP 条目与 AES-256 加密 7z（含嵌套归档）；ZipCrypto 被明确拒绝；RAR、加密 TAR 变体等不支持。
@@ -268,7 +286,7 @@ DiagHarbor 对自身不做的能力保持诚实。以下内容在当前代码库
 - **修复动作** — DiagHarbor 绝不修改被分析主机，也不执行诊断包内脚本。
 - **云/远程导入、协作、遥测** — 有意不实现；代码中不存在网络功能。
 - **模糊测试** — `fuzz/` 下有 `fuzz_archive`、`fuzz_parser`、`fuzz_redact` 目标，已在 Windows 冒烟运行并在 Linux Docker 中进行较长时间会话（无崩溃）；`.github/workflows/fuzz.yml` 每周运行（默认每个目标 60 秒）。这些有限会话**不等同于持续模糊测试**；Windows nightly/ASAN 构建因 `sevenz_rust2.dll` 链接问题无法运行，模糊测试在 Linux 上执行。
-- **桌面 UI 自动化测试（部分）** — `npm test` 共 19 个 Vitest 测试，覆盖 API 层、格式化、i18n 翻译/插值与语言切换、设置页插件加载校验、合并分页；另有 5 个桌面后端单元测试。WebDriver E2E 脚本仅在 Windows 本地运行（导入、仪表盘、发现、资源管理器、设置、证据），未纳入 CI。
+- **桌面 UI 自动化测试（部分）** — `npm test` 共 19 个 Vitest 测试，覆盖 API 层、格式化、i18n 翻译/插值与语言切换、设置页插件加载校验、合并分页；另有 5 个桌面后端单元测试与 `cargo clippy --all-targets -- -D warnings`，无界面 `--smoke-test` 在 CI 的 Windows、Linux、macOS 上覆盖适配器注册表、诊断包导入、报告渲染、本地存储与本地化。WebDriver E2E 脚本（导入、仪表盘、发现、资源管理器、设置、证据）在 Windows 本地（`msedgedriver`）验证通过，并在 CI 的 Linux `xvfb` 环境（`WebKitWebDriver`）中运行；macOS 未运行 E2E。
 - **真实诊断包验证（部分）** — SOSReport 与 Replicated Troubleshoot 已基于公开上游样例包验证；SUSE supportconfig、DevDiag Capsule、ReproPack 目前仅依赖合成夹具，仍需使用真实、经授权且脱敏的厂商诊断包进行验证。
 - **Beta 适配器** — SUSE supportconfig、DevDiag Capsule 与 ReproPack 为 `beta`：依据上游源码实现并使用合成夹具，上游格式可能变化。
 - **更多适配器** — `journalctl` 诊断包、Kubernetes 集群转储、`docker save` 诊断、Windows `Get-ComputerInfo`/`msinfo` 等需要先完成上游验证，目前未包含。
@@ -281,6 +299,7 @@ DiagHarbor 对自身不做的能力保持诚实。以下内容在当前代码库
 - [格式支持](docs/FORMAT_SUPPORT.md)
 - [适配器 SDK](docs/ADAPTER_SDK.md)
 - [安全](docs/SECURITY.md)
+- [本地化](docs/LOCALIZATION.md)
 - [测试](docs/TESTING.md)
 - [路线图](docs/ROADMAP.md)
 - [贡献指南](CONTRIBUTING.md)

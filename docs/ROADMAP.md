@@ -72,20 +72,22 @@ This roadmap tracks independently verifiable work packages. Status legend: **Don
 - [x] Stable exit codes (2 usage, 3 not found/IO, 4 archive/security/limit, 5 format/parse/schema/adapter, 6 verification, 7 export, 8 database, 10 other, 130 cancelled)
 - [x] Unified stderr logging with `-v`/`-vv`
 - [x] Overwrite and input protection (bundles, manifests, signatures, keys)
+- [x] CLI localization: `--lang en|zh-CN` and `DIAGHARBOR_LANG` localize help text, clap usage/errors and human-readable output (English remains the default; JSON keys and machine values stay stable)
 - [x] CLI integration test suite (18 tests)
 
-## Phase 6 — Desktop app, hardening, docs, CI · Done (Windows verified; Linux/macOS CI builds)
+## Phase 6 — Desktop app, hardening, docs, CI · Done (Windows verified locally; Linux/macOS CI builds + headless smoke test; Linux GUI E2E in CI)
 
 - [x] Tauri 2 backend with 42 commands, progress events, cancellation, async heavy commands; 5 backend unit tests
+- [x] Headless desktop smoke test (`diagharbor-desktop --smoke-test`) exercising adapter registry, import, Markdown/HTML report rendering, SQLite store and zh-CN error localization without a window; run in CI on Windows, Linux and macOS
 - [x] React 19 + TypeScript strict + Tailwind UI with 12 pages: Dashboard, Import (optional archive passphrase), Explorer, Timeline, Compare, Findings, Nested (in-memory nested archive inspection), Merge (cross-host timeline and clusters, paged previews), Notebooks (saved deterministic queries), Reports (templates and branding), Evidence (manifest preview/save, key generation, signing, pinned trusted keys and verification), Settings (WASM plugin loading/removal with optional signature verification)
 - [x] Incremental re-import / update detection: source fingerprint (size, mtime and SHA-256 content hash; directory trees hashed over relative path, size and content) stored on import, `check_bundle_updates` reports changed/missing sources and the Dashboard offers re-import in place without duplicating records
 - [x] Injection-safe code viewer and diff viewer
 - [x] Strict CSP, minimal capabilities, sandboxed HTML report preview
 - [x] Icon generation script (pure Node PNG/ICO)
-- [x] Frontend lint, typecheck and production build passing
+- [x] Frontend lint, typecheck and production build passing; route-level code splitting (`React.lazy` + `Suspense`) and a lazy-loaded Simplified-Chinese dictionary chunk
 - [x] Cross-crate pipeline and security tests
-- [x] Documentation set (README, ARCHITECTURE, DATA_MODEL, FORMAT_SUPPORT, ADAPTER_SDK, SECURITY, TESTING, ROADMAP, CONTRIBUTING, CHANGELOG, LICENSE)
-- [x] GitHub Actions CI (Rust checks, frontend checks, multi-OS builds)
+- [x] Documentation set (README, ARCHITECTURE, DATA_MODEL, FORMAT_SUPPORT, ADAPTER_SDK, SECURITY, LOCALIZATION, TESTING, ROADMAP, CONTRIBUTING, CHANGELOG, LICENSE)
+- [x] GitHub Actions CI (Rust checks, frontend checks, multi-OS builds, headless desktop smoke test, Linux GUI E2E under xvfb)
 - [x] Windows NSIS installer build configuration (`npm run tauri build -- --bundles nsis`)
 
 ## Future work
@@ -96,9 +98,9 @@ This roadmap tracks independently verifiable work packages. Status legend: **Don
 - [ ] **Promote Beta adapters** — move supportconfig, DevDiag and ReproPack to `stable` once upstream formats are confirmed stable and broader fixtures exist. (Planned)
 - [x] **Property-based tests** — `proptest` suite (`crates/diag-tests/tests/property_based.rs`, 17 tests) for name normalisation, timestamp strictness, redaction idempotency/whitelist, search UTF-8 hit ranges, diff reflexivity/antisymmetry, HTML escaping and arbitrary-byte robustness. (Done)
 - [x] **Fuzz harnesses** — `cargo-fuzz` targets added under `fuzz/` (`fuzz_archive`, `fuzz_parser`, `fuzz_redact`) with a detached workspace and `fuzz/README.md`; `.github/workflows/fuzz.yml` runs them weekly (60 s per target by default) and on manual dispatch. (Partial — smoke-run locally with nightly Rust + `cargo-fuzz` (no crash) plus the short weekly CI schedule; still not a substitute for sustained fuzzing.)
-- [x] **Chinese language pack** — switchable English / 简体中文 desktop UI (`src/lib/i18n.tsx`, per-area dictionaries under `src/lib/locales/`, language selector in sidebar and Settings, persisted in `localStorage`), plus a 中文简介 in README. (Partial — UI-authored text only; backend errors, bundle data and CLI output remain English.)
-- [x] **Desktop UI automated tests** — Vitest component/unit tests with mocked Tauri IPC (`npm test`, 19 tests) cover the API layer, format helpers, i18n translation/interpolation/fallback and language switching, Settings plugin loading validation and Merge pagination; 5 desktop backend unit tests; `apps/desktop/e2e/desktop-e2e.mjs` drives the real release build through tauri-driver + msedgedriver on Windows (import, Dashboard, Findings, Explorer, Settings, Evidence). (Partial — E2E requires an E2E-config build (`npm run build:e2e`), `tauri-driver` and a matching `msedgedriver`, and is not run in CI.)
-- [x] **Linux and macOS verification** — Linux Rust workspace (fmt, clippy, tests), frontend checks and desktop `.deb`/`.rpm` packages built in Docker (`rust:1.100.1-bookworm`, Node 22.24.0, WebKitGTK 4.1); GitHub Actions runs the Rust workspace tests on Linux, Windows and macOS, the frontend checks on Linux, and desktop backend tests + app/dmg/NSIS builds on Windows and macOS (Ubuntu desktop apt conflict fixed in v0.3.0). (Partial — Linux/macOS desktop apps were not launched interactively or covered by E2E; AppImage not built locally.)
+- [x] **Chinese language pack** — switchable English / 简体中文 desktop UI (`src/lib/i18n.tsx`, per-area dictionaries under `src/lib/locales/`, lazy-loaded zh-CN chunk, language selector in sidebar and Settings, persisted in `localStorage`), localized backend Rust API errors, findings, adapter names and bundle-derived fields, CLI `--lang zh-CN` / `DIAGHARBOR_LANG` help and human-readable output, plus a 中文简介 in README. (Partial — report templates, producer/third-party finding text, raw bundle content and some low-level Rust/OS/SQLite error details remain English; see [LOCALIZATION.md](LOCALIZATION.md).)
+- [x] **Desktop UI automated tests** — Vitest component/unit tests with mocked Tauri IPC (`npm test`, 19 tests) cover the API layer, format helpers, i18n translation/interpolation/fallback, the i18n provider, Settings plugin loading validation and Merge pagination; 5 desktop backend unit tests plus the headless `--smoke-test` (CI on Windows, Linux and macOS); `apps/desktop/e2e/desktop-e2e.mjs` drives the real release build through tauri-driver + msedgedriver on Windows and tauri-driver + WebKitWebDriver under xvfb on Linux CI (import, Dashboard, Findings, Explorer, Settings, Evidence). (Partial — E2E requires an E2E-config build (`npm run build:e2e`), `tauri-driver` and a matching platform WebDriver; macOS has no `tauri-driver` support; Timeline/Compare/Nested/Merge/Notebooks/Reports/plugin UI are not E2E-covered.)
+- [x] **Linux and macOS verification** — Linux Rust workspace (fmt, clippy, tests), frontend checks and desktop `.deb`/`.rpm` packages built in Docker (`rust:1.100.1-bookworm`, Node 22.24.0, WebKitGTK 4.1); GitHub Actions runs the Rust workspace tests on Linux, Windows and macOS, the frontend checks on Linux, desktop backend tests + app/dmg/NSIS builds on Windows and macOS, the headless smoke test on all three, and a Linux GUI E2E job under xvfb (Ubuntu desktop apt conflict fixed in v0.3.0). (Partial — no physical Linux or macOS machine was available here, so neither app has been installed/launched on real desktop hardware; AppImage not built locally.)
 
 ### Medium term
 

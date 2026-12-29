@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { translate } from "./i18n";
+import { beforeAll, describe, expect, it } from "vitest";
+import { preloadLanguage, translate } from "./i18n";
+
+beforeAll(async () => {
+  await preloadLanguage("zh-CN");
+});
 
 describe("translate", () => {
   it("returns the English source string unchanged for en", () => {
@@ -25,6 +29,6 @@ describe("translate", () => {
   });
 
   it("leaves unknown placeholders untouched", () => {
-    expect(translate("zh-CN", "Saved {count} preference(s).", {})).toBe("已保存 {count} 项偏好设置。");
+    expect(translate("zh-CN", "{count} files", {})).toBe("{count} 个文件");
   });
 });

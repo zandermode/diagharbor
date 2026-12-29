@@ -138,6 +138,18 @@ jobs:
         working-directory: apps/desktop
         run: npm run tauri build -- --bundles ${{ matrix.bundles }}
 
+      - name: Headless backend smoke test
+        shell: bash
+        run: |
+          BIN=apps/desktop/src-tauri/target/release/diagharbor-desktop
+          if [ "$RUNNER_OS" = "Windows" ]; then BIN="$BIN.exe"; fi
+          OUT="$("$BIN" --smoke-test)"
+          echo "$OUT"
+          case "$OUT" in
+            *'"ok": true'*) ;;
+            *) echo "smoke test did not report ok" >&2; exit 1 ;;
+          esac
+
       - name: Upload bundles
         uses: actions/upload-artifact@v4
         with:
@@ -145,3 +157,68 @@ jobs:
           path: |
             apps/desktop/src-tauri/target/release/bundle/**
           if-no-files-found: warn
+
+  desktop-e2e-linux:
+    name: Desktop GUI E2E (Linux, xvfb)
+    needs: [rust, frontend]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            librsvg2-dev \
+            patchelf \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            build-essential \
+            webkit2gtk-driver \
+            xvfb \
+            curl wget file
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - name: Cache cargo (desktop)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - name: Cache tauri-driver
+        id: cache-tauri-driver
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/tauri-driver
+          key: tauri-driver-${{ runner.os }}-v1
+
+      - name: Install tauri-driver
+        if: steps.cache-tauri-driver.outputs.cache-hit != 'true'
+        run: cargo install tauri-driver --locked
+
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build E2E desktop binary
+        working-directory: apps/desktop
+        run: npm run build:e2e
+
+      - name: Run GUI E2E under xvfb
+        working-directory: apps/desktop
+        env:
+          WEBKIT_DISABLE_COMPOSITING_MODE: "1"
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+        run: xvfb-run -a node e2e/desktop-e2e.mjs

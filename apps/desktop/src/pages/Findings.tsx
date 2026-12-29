@@ -148,7 +148,7 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
             <option value="all">{t("All categories")}</option>
             {categories.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {t(c)}
               </option>
             ))}
           </Select>
@@ -211,7 +211,7 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
                     >
                       <div className="flex items-center gap-2">
                         <SeverityBadge severity={f.severity} />
-                        <Badge tone="neutral">{f.category}</Badge>
+                        <Badge tone="neutral">{t(f.category)}</Badge>
                         <TrustBadge trust={f.trust_state} />
                         <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-slate-600" />
                       </div>
@@ -246,7 +246,7 @@ export default function Findings({ activeBundleId, bundles, navigate }: PageProp
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <SeverityBadge severity={selected.severity} />
-                    <Badge tone="neutral">{selected.category}</Badge>
+                    <Badge tone="neutral">{t(selected.category)}</Badge>
                     <TrustBadge trust={selected.trust_state} />
                     <span className="font-mono text-[11px] text-slate-500">{selected.id}</span>
                   </div>

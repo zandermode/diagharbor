@@ -1,7 +1,7 @@
 {
   "name": "diagharbor-desktop",
   "private": true,
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "DiagHarbor — Universal Support Bundle Workbench (desktop UI)",
   "type": "module",
   "scripts": {

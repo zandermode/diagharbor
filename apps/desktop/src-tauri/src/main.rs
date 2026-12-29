@@ -7,5 +7,9 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some(diag_adapter_wasm::RUNNER_ARG) {
         std::process::exit(diag_adapter_wasm::run_runner_stdio());
     }
+    // Headless backend self-test for CI / verification without a display server.
+    if std::env::args().skip(1).any(|a| a == "--smoke-test") {
+        std::process::exit(diagharbor_desktop_lib::smoke_test());
+    }
     diagharbor_desktop_lib::run()
 }

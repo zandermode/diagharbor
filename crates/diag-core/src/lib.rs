@@ -6,6 +6,7 @@
 
 pub mod analysis;
 pub mod error;
+pub mod i18n;
 pub mod model;
 
 pub use error::{DiagError, DiagResult, SecurityViolation};

@@ -3,8 +3,10 @@
 //! All work is done by the shared core crates; this binary contains only
 //! argument parsing, presentation and exit-code handling. No GUI dependency.
 
+mod text;
+
 use chrono::{DateTime, Utc};
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use diag_adapter_wasm::{WasmAdapter, WasmPlugin, WasmPluginLimits};
 use diag_adapters::{import_bundle_with_registry, AdapterRegistry, ImportOptions, ImportProgress};
 use diag_archive::{
@@ -38,6 +40,7 @@ use diag_store::{NotebookRecord, Store};
 use diag_timeline::{build_timeline, TimelineQuery};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use text::{lt, t, tf};
 
 const MAX_MANIFEST_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -92,6 +95,10 @@ struct Cli {
     /// verification. Requires --plugin-signature.
     #[arg(long = "plugin-public-key", global = true, value_name = "KEY")]
     plugin_public_key: Option<String>,
+    /// Language for CLI help and human-readable output: en or zh-CN. Defaults
+    /// to $DIAGHARBOR_LANG or en.
+    #[arg(long = "lang", global = true, value_name = "LANG")]
+    lang: Option<String>,
     #[command(subcommand)]
     command: Commands,
 }
@@ -417,8 +424,12 @@ fn log(cli_verbose: u8, level: u8, msg: &str) {
 }
 
 fn print_json<T: serde::Serialize>(value: &T) -> DiagResult<()> {
-    let s = serde_json::to_string_pretty(value)
-        .map_err(|e| DiagError::Other(format!("failed to serialize JSON output: {e}")))?;
+    let s = serde_json::to_string_pretty(value).map_err(|e| {
+        DiagError::Other(text::tf(
+            "failed to serialize JSON output: {e}",
+            &[("e", &e.to_string())],
+        ))
+    })?;
     println!("{s}");
     Ok(())
 }
@@ -444,10 +455,11 @@ fn import_with_logging(
         ..ImportOptions::default()
     };
     import_bundle_with_registry(path, &options, registry, |p: ImportProgress| {
+        let message = text::lt(&p.message);
         log(
             verbose,
             1,
-            &format!("{:>3}% [{}] {}", p.percent, p.stage.as_str(), p.message),
+            &format!("{:>3}% [{}] {}", p.percent, p.stage.as_str(), message),
         );
     })
 }
@@ -467,61 +479,134 @@ fn cmd_inspect(
         print_json(&value)?;
         return Ok(0);
     }
-    let s = bundle.summary();
-    println!("{APP_NAME} {APP_VERSION} — bundle inspection");
-    println!("Bundle ID      : {}", s.bundle_id);
-    println!("Title          : {}", s.title);
+    let mut s = bundle.summary();
+    diag_core::i18n::localize_summary_derived(text::lang(), &mut s);
+    let adapter_name = diag_core::i18n::localize_adapter_name(text::lang(), &s.adapter_name);
     println!(
-        "Adapter        : {} ({}) v{}",
-        s.adapter_name, s.adapter_id, s.adapter_version
+        "{}",
+        tf(
+            "{app} {version} — bundle inspection",
+            &[("app", APP_NAME), ("version", APP_VERSION)]
+        )
     );
-    println!("Format         : {}", s.format);
-    println!("Source file    : {}", s.source_file_name);
+    println!("{}", tf("Bundle ID      : {v}", &[("v", &s.bundle_id)]));
+    println!("{}", tf("Title          : {v}", &[("v", &s.title)]));
     println!(
-        "Source SHA-256 : {}",
-        s.source_sha256.as_deref().unwrap_or("not computed")
+        "{}",
+        tf(
+            "Adapter        : {name} ({id}) v{version}",
+            &[
+                ("name", &adapter_name),
+                ("id", &s.adapter_id),
+                ("version", &s.adapter_version)
+            ]
+        )
     );
-    println!("Parse status   : {:?}", s.parse_status);
+    println!("{}", tf("Format         : {v}", &[("v", &s.format)]));
     println!(
-        "Authenticity   : {:?} (integrity is not authenticity)",
-        s.authenticity
-    );
-    println!(
-        "Host / OS      : {} / {}",
-        s.hostname.as_deref().unwrap_or("unknown"),
-        s.os.as_deref().unwrap_or("unknown")
-    );
-    println!(
-        "Entries        : {} ({} uncompressed bytes)",
-        s.file_count, s.total_uncompressed_bytes
-    );
-    println!(
-        "Logs / events  : {} log sources / {} events ({} errors, {} warnings, {} undated)",
-        s.log_count, s.event_count, s.error_count, s.warning_count, s.undated_event_count
+        "{}",
+        tf("Source file    : {v}", &[("v", &s.source_file_name)])
     );
     println!(
-        "Structured     : {} packages, {} services, {} containers",
-        s.package_count, s.service_count, s.container_count
+        "{}",
+        tf(
+            "Source SHA-256 : {v}",
+            &[(
+                "v",
+                s.source_sha256.as_deref().unwrap_or(&t("not computed"))
+            )]
+        )
     );
     println!(
-        "Findings       : {} ({} critical)",
-        s.finding_count, s.critical_finding_count
+        "{}",
+        tf(
+            "Parse status   : {v}",
+            &[("v", &t(&format!("{:?}", s.parse_status)))]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "Authenticity   : {v} (integrity is not authenticity)",
+            &[("v", &t(&format!("{:?}", s.authenticity)))]
+        )
+    );
+    let unknown = t("unknown");
+    println!(
+        "{}",
+        tf(
+            "Host / OS      : {host} / {os}",
+            &[
+                ("host", s.hostname.as_deref().unwrap_or(&unknown)),
+                ("os", s.os.as_deref().unwrap_or(&unknown))
+            ]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "Entries        : {count} ({bytes} uncompressed bytes)",
+            &[
+                ("count", &s.file_count.to_string()),
+                ("bytes", &s.total_uncompressed_bytes.to_string())
+            ]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "Logs / events  : {logs} log sources / {events} events ({errors} errors, {warnings} warnings, {undated} undated)",
+            &[
+                ("logs", &s.log_count.to_string()),
+                ("events", &s.event_count.to_string()),
+                ("errors", &s.error_count.to_string()),
+                ("warnings", &s.warning_count.to_string()),
+                ("undated", &s.undated_event_count.to_string())
+            ]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "Structured     : {packages} packages, {services} services, {containers} containers",
+            &[
+                ("packages", &s.package_count.to_string()),
+                ("services", &s.service_count.to_string()),
+                ("containers", &s.container_count.to_string())
+            ]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "Findings       : {count} ({critical} critical)",
+            &[
+                ("count", &s.finding_count.to_string()),
+                ("critical", &s.critical_finding_count.to_string())
+            ]
+        )
     );
     if !bundle.findings.is_empty() {
-        println!("\nFindings:");
+        println!("\n{}", t("Findings:"));
         for f in &bundle.findings {
+            let f = diag_core::i18n::localize_finding(text::lang(), f);
             println!(
-                "  [{}] {} ({:?}, {}): {}",
-                f.rule_id,
-                f.severity.as_str(),
-                f.trust_state,
-                f.category,
-                f.title
+                "{}",
+                tf(
+                    "  [{rule}] {severity} ({trust}, {category}): {title}",
+                    &[
+                        ("rule", &f.rule_id),
+                        ("severity", &t(f.severity.as_str())),
+                        ("trust", &t(&format!("{:?}", f.trust_state))),
+                        ("category", &t(&f.category)),
+                        ("title", &f.title)
+                    ]
+                )
             );
         }
     }
     if !s.limitations.is_empty() {
-        println!("\nLimitations:");
+        println!("\n{}", t("Limitations:"));
         for l in &s.limitations {
             println!("  - {l}");
         }
@@ -545,8 +630,9 @@ fn cmd_files(
                 .into_iter()
                 .find(|x| x.as_str().eq_ignore_ascii_case(c))
                 .ok_or_else(|| {
-                    DiagError::Parse(format!(
-                        "unknown file category '{c}' (valid: log, config, json, yaml, toml, env, text, binary, command_output, package_list, service_status, manifest, nested_archive, other)"
+                    DiagError::Parse(tf(
+                        "unknown file category '{c}' (valid: log, config, json, yaml, toml, env, text, binary, command_output, package_list, service_status, manifest, nested_archive, other)",
+                        &[("c", c)],
                     ))
                 })?,
         ),
@@ -586,7 +672,16 @@ fn cmd_files(
         );
     }
     if total > shown.len() {
-        eprintln!("Showing {} of {} files.", shown.len(), total);
+        eprintln!(
+            "{}",
+            tf(
+                "Showing {shown} of {total} files.",
+                &[
+                    ("shown", &shown.len().to_string()),
+                    ("total", &total.to_string())
+                ]
+            )
+        );
     }
     Ok(0)
 }
@@ -607,7 +702,10 @@ fn cmd_search(
     log(
         verbose,
         1,
-        &format!("Opening {} for streaming search", bundle_path.display()),
+        &tf(
+            "Opening {path} for streaming search",
+            &[("path", &bundle_path.display().to_string())],
+        ),
     );
     let reader = open_archive(bundle_path)?;
     let options = SearchOptions {
@@ -645,13 +743,23 @@ fn cmd_search(
             println!("  | {line}");
         }
     }
+    let truncated = if result.truncated {
+        t(" (truncated)")
+    } else {
+        String::new()
+    };
     eprintln!(
-        "{} hit(s){} · {} file(s) scanned · {} binary skipped · {} filtered out",
-        result.hits.len(),
-        if result.truncated { " (truncated)" } else { "" },
-        result.files_scanned,
-        result.files_skipped_binary,
-        result.files_skipped_filter
+        "{}",
+        tf(
+            "{hits} hit(s){truncated} · {scanned} file(s) scanned · {binary} binary skipped · {filtered} filtered out",
+            &[
+                ("hits", &result.hits.len().to_string()),
+                ("truncated", &truncated),
+                ("scanned", &result.files_scanned.to_string()),
+                ("binary", &result.files_skipped_binary.to_string()),
+                ("filtered", &result.files_skipped_filter.to_string())
+            ]
+        )
     );
     Ok(0)
 }
@@ -659,7 +767,12 @@ fn cmd_search(
 fn parse_utc(s: &str) -> DiagResult<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(s)
         .map(|t| t.with_timezone(&Utc))
-        .map_err(|e| DiagError::Parse(format!("invalid RFC 3339 timestamp '{s}': {e}")))
+        .map_err(|e| {
+            DiagError::Parse(tf(
+                "invalid RFC 3339 timestamp '{s}': {e}",
+                &[("s", s), ("e", &e.to_string())],
+            ))
+        })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -681,9 +794,9 @@ fn cmd_timeline(
     let to = to.map(parse_utc).transpose()?;
     if let (Some(f), Some(t)) = (from, to) {
         if f > t {
-            return Err(DiagError::Parse(
-                "--from must not be later than --to".into(),
-            ));
+            return Err(DiagError::Parse(text::t(
+                "--from must not be later than --to",
+            )));
         }
     }
     let mut kind_filter = Vec::new();
@@ -691,7 +804,7 @@ fn cmd_timeline(
         let found = EventKind::ALL
             .into_iter()
             .find(|x| x.as_str().eq_ignore_ascii_case(k.trim()))
-            .ok_or_else(|| DiagError::Parse(format!("unknown event kind '{k}'")))?;
+            .ok_or_else(|| DiagError::Parse(tf("unknown event kind '{k}'", &[("k", k)])))?;
         kind_filter.push(found);
     }
     let mut sev_filter = Vec::new();
@@ -703,7 +816,12 @@ fn cmd_timeline(
             "info" => Severity::Info,
             "debug" => Severity::Debug,
             "unknown" => Severity::Unknown,
-            other => return Err(DiagError::Parse(format!("unknown severity '{other}'"))),
+            other => {
+                return Err(DiagError::Parse(tf(
+                    "unknown severity '{other}'",
+                    &[("other", other)],
+                )))
+            }
         };
         sev_filter.push(found);
     }
@@ -721,47 +839,62 @@ fn cmd_timeline(
         print_json(&timeline)?;
         return Ok(0);
     }
+    let undated_label = t("undated");
     for e in &timeline.entries {
         let ts = e
             .timestamp_utc
             .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
-            .unwrap_or_else(|| "undated".into());
+            .unwrap_or_else(|| undated_label.clone());
         let loc = match e.evidence.line {
             Some(l) => format!("{}:{}", e.evidence.source_path, l),
             None => e.evidence.source_path.clone(),
         };
         println!(
             "{ts}  {:<8} {:<8} {:<8} {}  [{}]",
-            e.severity.as_str(),
-            e.kind.as_str(),
+            t(e.severity.as_str()),
+            t(e.kind.as_str()),
             format!("{:?}", e.timezone).to_lowercase(),
-            e.message,
+            lt(&e.message),
             loc
         );
     }
     if !timeline.undated.is_empty() {
-        println!("\nUndated events (no explicit timezone; NOT placed on the UTC axis):");
+        println!(
+            "\n{}",
+            t("\nUndated events (no explicit timezone; NOT placed on the UTC axis):")
+                .trim_start_matches('\n')
+        );
         for e in &timeline.undated {
-            let raw = e.timestamp_raw.as_deref().unwrap_or("no timestamp");
+            let raw = e
+                .timestamp_raw
+                .as_deref()
+                .map(|r| r.to_string())
+                .unwrap_or_else(|| t("no timestamp"));
             println!(
                 "  raw=\"{raw}\"  {:<8} {:<8} {}  [{}]",
-                e.severity.as_str(),
-                e.kind.as_str(),
-                e.message,
+                t(e.severity.as_str()),
+                t(e.kind.as_str()),
+                lt(&e.message),
                 e.evidence.source_path
             );
         }
     }
+    let truncated = if timeline.truncated {
+        t("; output truncated")
+    } else {
+        String::new()
+    };
     eprintln!(
-        "{} dated event(s) shown of {} matched; {} undated matched{}",
-        timeline.entries.len(),
-        timeline.matched_dated,
-        timeline.matched_undated,
-        if timeline.truncated {
-            "; output truncated"
-        } else {
-            ""
-        }
+        "{}",
+        tf(
+            "{shown} dated event(s) shown of {matched} matched; {undated} undated matched{truncated}",
+            &[
+                ("shown", &timeline.entries.len().to_string()),
+                ("matched", &timeline.matched_dated.to_string()),
+                ("undated", &timeline.matched_undated.to_string()),
+                ("truncated", &truncated)
+            ]
+        )
     );
     Ok(0)
 }
@@ -774,9 +907,9 @@ fn cmd_diff(
     verbose: u8,
     registry: &AdapterRegistry,
 ) -> DiagResult<i32> {
-    log(verbose, 1, "Importing 'before' bundle");
+    log(verbose, 1, &t("Importing 'before' bundle"));
     let b_bundle = import_with_logging(before, verbose, registry)?;
-    log(verbose, 1, "Importing 'after' bundle");
+    log(verbose, 1, &t("Importing 'after' bundle"));
     let a_bundle = import_with_logging(after, verbose, registry)?;
     let b_reader = open_archive(before)?;
     let a_reader = open_archive(after)?;
@@ -796,36 +929,85 @@ fn cmd_diff(
         return Ok(0);
     }
     let s = &diff.summary;
-    println!("Bundle diff");
-    println!("  before: {} ({})", diff.before_title, diff.before_id);
-    println!("  after : {} ({})", diff.after_title, diff.after_id);
+    println!("{}", t("Bundle diff"));
     println!(
-        "  files : {} added, {} removed, {} modified, {} unchanged, {} unknown",
-        s.files_added, s.files_removed, s.files_modified, s.files_unchanged, s.files_unknown
+        "{}",
+        tf(
+            "  before: {title} ({id})",
+            &[("title", &diff.before_title), ("id", &diff.before_id)]
+        )
     );
     println!(
-        "  packages: {} added, {} removed, {} modified · services changed: {} · containers changed: {}",
-        s.packages_added, s.packages_removed, s.packages_modified, s.services_changed, s.containers_changed
+        "{}",
+        tf(
+            "  after : {title} ({id})",
+            &[("title", &diff.after_title), ("id", &diff.after_id)]
+        )
     );
     println!(
-        "  runtime changed: {} · network changed: {} · system fields changed: {}",
-        s.runtime_changed, s.network_changed, s.system_changed
+        "{}",
+        tf(
+            "  files : {added} added, {removed} removed, {modified} modified, {unchanged} unchanged, {unknown} unknown",
+            &[
+                ("added", &s.files_added.to_string()),
+                ("removed", &s.files_removed.to_string()),
+                ("modified", &s.files_modified.to_string()),
+                ("unchanged", &s.files_unchanged.to_string()),
+                ("unknown", &s.files_unknown.to_string())
+            ]
+        )
     );
     println!(
-        "  events: {} -> {} ({:+}) · errors: {} -> {} ({:+}) · warnings: {} -> {} ({:+})",
-        diff.event_counts.before,
-        diff.event_counts.after,
-        diff.event_counts.delta,
-        diff.error_counts.before,
-        diff.error_counts.after,
-        diff.error_counts.delta,
-        diff.warning_counts.before,
-        diff.warning_counts.after,
-        diff.warning_counts.delta
+        "{}",
+        tf(
+            "  packages: {pa} added, {pr} removed, {pm} modified · services changed: {sc} · containers changed: {cc}",
+            &[
+                ("pa", &s.packages_added.to_string()),
+                ("pr", &s.packages_removed.to_string()),
+                ("pm", &s.packages_modified.to_string()),
+                ("sc", &s.services_changed.to_string()),
+                ("cc", &s.containers_changed.to_string())
+            ]
+        )
     );
     println!(
-        "  text: +{} / -{} lines across {} file(s)",
-        s.line_additions, s.line_deletions, s.text_files_diffed
+        "{}",
+        tf(
+            "  runtime changed: {r} · network changed: {n} · system fields changed: {s}",
+            &[
+                ("r", &s.runtime_changed.to_string()),
+                ("n", &s.network_changed.to_string()),
+                ("s", &s.system_changed.to_string())
+            ]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "  events: {eb} -> {ea} ({ed}) · errors: {erb} -> {era} ({erd}) · warnings: {wb} -> {wa} ({wd})",
+            &[
+                ("eb", &diff.event_counts.before.to_string()),
+                ("ea", &diff.event_counts.after.to_string()),
+                ("ed", &format!("{:+}", diff.event_counts.delta)),
+                ("erb", &diff.error_counts.before.to_string()),
+                ("era", &diff.error_counts.after.to_string()),
+                ("erd", &format!("{:+}", diff.error_counts.delta)),
+                ("wb", &diff.warning_counts.before.to_string()),
+                ("wa", &diff.warning_counts.after.to_string()),
+                ("wd", &format!("{:+}", diff.warning_counts.delta))
+            ]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "  text: +{add} / -{del} lines across {files} file(s)",
+            &[
+                ("add", &s.line_additions.to_string()),
+                ("del", &s.line_deletions.to_string()),
+                ("files", &s.text_files_diffed.to_string())
+            ]
+        )
     );
     for f in &diff.files {
         if f.change != diag_diff::DiffType::Unchanged {
@@ -848,9 +1030,9 @@ fn cmd_nested(
     registry: &AdapterRegistry,
 ) -> DiagResult<i32> {
     if file.is_some() && entry.is_none() {
-        return Err(DiagError::Parse(
-            "--file requires a nested archive entry path".into(),
-        ));
+        return Err(DiagError::Parse(t(
+            "--file requires a nested archive entry path",
+        )));
     }
     let bundle = import_with_logging(bundle_path, verbose, registry)?;
     let reader = open_archive(bundle_path)?;
@@ -870,18 +1052,24 @@ fn cmd_nested(
             });
             print_json(&value)?;
         } else if candidates.is_empty() {
-            println!("No entries look like nested archives.");
+            println!("{}", t("No entries look like nested archives."));
         } else {
             println!(
-                "Nested archive candidates in {} ({}):",
-                bundle.metadata.title,
-                candidates.len()
+                "{}",
+                tf(
+                    "Nested archive candidates in {title} ({count}):",
+                    &[
+                        ("title", &bundle.metadata.title),
+                        ("count", &candidates.len().to_string())
+                    ]
+                )
             );
             for e in &candidates {
                 println!("  {:<10} {:>12}  {}", e.kind.as_str(), e.size, e.path);
             }
             println!(
-                "\nNested archives are never auto-expanded. Run `nested <bundle> <entry>` to inspect one in memory."
+                "{}",
+                t("\nNested archives are never auto-expanded. Run `nested <bundle> <entry>` to inspect one in memory.")
             );
         }
         return Ok(0);
@@ -953,48 +1141,82 @@ fn cmd_nested(
     }
 
     println!(
-        "Nested archive: {entry_path} ({}, depth {})",
-        nested.format().as_str(),
-        nested.nested_depth()
+        "{}",
+        tf(
+            "Nested archive: {entry} ({format}, depth {depth})",
+            &[
+                ("entry", entry_path),
+                ("format", nested.format().as_str()),
+                ("depth", &nested.nested_depth().to_string())
+            ]
+        )
     );
     println!(
-        "  entries: {} ({} uncompressed bytes)",
-        nested.entries().len(),
-        total
+        "{}",
+        tf(
+            "  entries: {count} ({bytes} uncompressed bytes)",
+            &[
+                ("count", &nested.entries().len().to_string()),
+                ("bytes", &total.to_string())
+            ]
+        )
     );
     println!(
-        "  limits : depth <= {}, total <= {} bytes, entry <= {} bytes",
-        limits.max_nested_depth, limits.max_total_uncompressed, limits.max_entry_size
+        "{}",
+        tf(
+            "  limits : depth <= {depth}, total <= {total} bytes, entry <= {entry} bytes",
+            &[
+                ("depth", &limits.max_nested_depth.to_string()),
+                ("total", &limits.max_total_uncompressed.to_string()),
+                ("entry", &limits.max_entry_size.to_string())
+            ]
+        )
     );
     for e in nested.entries() {
         println!("  {:<10} {:>12}  {}", e.kind.as_str(), e.size, e.path);
     }
     if let Some((path, size, returned, truncated, valid_utf8, text)) = preview {
+        let truncated_text = if truncated {
+            t(", truncated")
+        } else {
+            String::new()
+        };
+        let utf8_text = if valid_utf8 {
+            String::new()
+        } else {
+            t(", not valid UTF-8 (lossy)")
+        };
         println!(
-            "\nFile: {path} ({size} bytes, showing {returned} bytes{}{})",
-            if truncated { ", truncated" } else { "" },
-            if valid_utf8 {
-                ""
-            } else {
-                ", not valid UTF-8 (lossy)"
-            }
+            "{}",
+            tf(
+                "\nFile: {path} ({size} bytes, showing {returned} bytes{truncated}{utf8})",
+                &[
+                    ("path", &path),
+                    ("size", &size.to_string()),
+                    ("returned", &returned.to_string()),
+                    ("truncated", &truncated_text),
+                    ("utf8", &utf8_text)
+                ]
+            )
         );
         println!("{text}");
     }
-    println!("\nNested archive opened in memory only; nothing was extracted to disk.");
+    println!(
+        "{}",
+        t("\nNested archive opened in memory only; nothing was extracted to disk.")
+    );
     Ok(0)
 }
 
 fn parse_duration_seconds(raw: &str) -> DiagResult<u64> {
     let text = raw.trim().to_ascii_lowercase();
     if text.is_empty() {
-        return Err(DiagError::Parse("empty duration".into()));
+        return Err(DiagError::Parse(t("empty duration")));
     }
     if text.ends_with("ms") {
-        return Err(DiagError::Parse(
-            "millisecond windows are not supported; use seconds (s), minutes (m) or hours (h)"
-                .into(),
-        ));
+        return Err(DiagError::Parse(t(
+            "millisecond windows are not supported; use seconds (s), minutes (m) or hours (h)",
+        )));
     }
     let (digits, multiplier) = if let Some(v) = text.strip_suffix('s') {
         (v, 1u64)
@@ -1006,13 +1228,14 @@ fn parse_duration_seconds(raw: &str) -> DiagResult<u64> {
         (text.as_str(), 1u64)
     };
     let value: u64 = digits.trim().parse().map_err(|_| {
-        DiagError::Parse(format!(
-            "invalid duration '{raw}' (examples: 30s, 5m, 1h, 0s)"
+        DiagError::Parse(tf(
+            "invalid duration '{raw}' (examples: 30s, 5m, 1h, 0s)",
+            &[("raw", raw)],
         ))
     })?;
     value
         .checked_mul(multiplier)
-        .ok_or_else(|| DiagError::Parse(format!("duration '{raw}' is too large")))
+        .ok_or_else(|| DiagError::Parse(tf("duration '{raw}' is too large", &[("raw", raw)])))
 }
 
 fn format_merged_event_line(item: &MergedEvent) -> String {
@@ -1020,7 +1243,7 @@ fn format_merged_event_line(item: &MergedEvent) -> String {
         .event
         .timestamp_utc
         .map(|t| t.format("%Y-%m-%dT%H:%M:%SZ").to_string())
-        .unwrap_or_else(|| "undated".to_string());
+        .unwrap_or_else(|| t("undated").to_string());
     let location = match item.event.evidence.line {
         Some(line) => format!("{}:{}", item.event.evidence.source_path, line),
         None => item.event.evidence.source_path.clone(),
@@ -1029,7 +1252,7 @@ fn format_merged_event_line(item: &MergedEvent) -> String {
         "{} [{}] {:<8} {} ({})",
         time,
         item.host,
-        item.event.severity.as_str(),
+        t(item.event.severity.as_str()),
         item.event.message,
         location
     )
@@ -1045,10 +1268,12 @@ fn cmd_merge(
     registry: &AdapterRegistry,
 ) -> DiagResult<i32> {
     if !labels.is_empty() && labels.len() != bundle_paths.len() {
-        return Err(DiagError::Parse(format!(
-            "{} --label value(s) supplied for {} bundle(s); labels must match bundles in order",
-            labels.len(),
-            bundle_paths.len()
+        return Err(DiagError::Parse(tf(
+            "{n} --label value(s) supplied for {m} bundle(s); labels must match bundles in order",
+            &[
+                ("n", &labels.len().to_string()),
+                ("m", &bundle_paths.len().to_string()),
+            ],
         )));
     }
     let window_seconds = parse_duration_seconds(window)?;
@@ -1075,74 +1300,127 @@ fn cmd_merge(
 }
 
 fn print_merged_text(merged: &MergedTimeline) {
-    println!("Cross-host merged view");
-    println!("  bundles   : {}", merged.hosts.len());
+    let unknown = t("unknown");
+    let truncated_flag = if merged.truncated {
+        t(" [truncated]")
+    } else {
+        String::new()
+    };
+    let capped_flag = if merged.clusters_truncated {
+        t(" [capped]")
+    } else {
+        String::new()
+    };
+    println!("{}", t("Cross-host merged view"));
     println!(
-        "  events    : {} dated ({} shown), {} undated ({} shown){}",
-        merged.matched_dated,
-        merged.entries.len(),
-        merged.matched_undated,
-        merged.undated.len(),
-        if merged.truncated { " [truncated]" } else { "" }
+        "{}",
+        tf(
+            "  bundles   : {n}",
+            &[("n", &merged.hosts.len().to_string())]
+        )
     );
-    println!("  findings  : {}", merged.findings.len());
     println!(
-        "  clusters  : {} (window {}s){}",
-        merged.clusters.len(),
-        merged.options.window_seconds,
-        if merged.clusters_truncated {
-            " [capped]"
-        } else {
-            ""
-        }
+        "{}",
+        tf(
+            "  events    : {dated} dated ({shown} shown), {undated} undated ({undated_shown} shown){truncated}",
+            &[
+                ("dated", &merged.matched_dated.to_string()),
+                ("shown", &merged.entries.len().to_string()),
+                ("undated", &merged.matched_undated.to_string()),
+                ("undated_shown", &merged.undated.len().to_string()),
+                ("truncated", &truncated_flag)
+            ]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "  findings  : {n}",
+            &[("n", &merged.findings.len().to_string())]
+        )
+    );
+    println!(
+        "{}",
+        tf(
+            "  clusters  : {n} (window {window}s){capped}",
+            &[
+                ("n", &merged.clusters.len().to_string()),
+                ("window", &merged.options.window_seconds.to_string()),
+                ("capped", &capped_flag)
+            ]
+        )
     );
 
-    println!("\nHosts:");
+    println!("\n{}", t("\nHosts:").trim_start_matches('\n'));
     for host in &merged.hosts {
         println!(
-            "  - {} [{}] hostname={} os={} dated={} undated={} findings={}",
-            host.label,
-            host.bundle_id,
-            host.hostname.as_deref().unwrap_or("unknown"),
-            host.os.as_deref().unwrap_or("unknown"),
-            host.dated_event_count,
-            host.undated_event_count,
-            host.finding_count
+            "{}",
+            tf(
+                "  - {label} [{id}] hostname={hostname} os={os} dated={dated} undated={undated} findings={findings}",
+                &[
+                    ("label", &host.label),
+                    ("id", &host.bundle_id),
+                    ("hostname", host.hostname.as_deref().unwrap_or(&unknown)),
+                    ("os", host.os.as_deref().unwrap_or(&unknown)),
+                    ("dated", &host.dated_event_count.to_string()),
+                    ("undated", &host.undated_event_count.to_string()),
+                    ("findings", &host.finding_count.to_string())
+                ]
+            )
         );
     }
 
     if !merged.findings.is_empty() {
-        println!("\nFindings (most severe first):");
+        println!(
+            "\n{}",
+            t("\nFindings (most severe first):").trim_start_matches('\n')
+        );
         for item in &merged.findings {
+            let finding = diag_core::i18n::localize_finding(text::lang(), &item.finding);
             println!(
-                "  - [{}] {} {}: {} (inferred by rule)",
-                item.finding.severity.as_str(),
-                item.host,
-                item.finding.rule_id,
-                item.finding.title
+                "{}",
+                tf(
+                    "  - [{severity}] {host} {rule}: {title} (inferred by rule)",
+                    &[
+                        ("severity", &t(finding.severity.as_str())),
+                        ("host", &item.host),
+                        ("rule", &finding.rule_id),
+                        ("title", &finding.title)
+                    ]
+                )
             );
         }
     }
 
     if !merged.clusters.is_empty() {
         println!(
-            "\nCorrelation clusters (window {}s):",
-            merged.options.window_seconds
+            "\n{}",
+            tf(
+                "\nCorrelation clusters (window {window}s):",
+                &[("window", &merged.options.window_seconds.to_string())]
+            )
+            .trim_start_matches('\n')
         );
         for cluster in &merged.clusters {
+            let cross = if cluster.cross_host {
+                t("  CROSS-HOST")
+            } else {
+                String::new()
+            };
             println!(
-                "  - {} .. {}  hosts: {}  events: {} ({} error, {} warning){}",
-                cluster.start.format("%Y-%m-%dT%H:%M:%SZ"),
-                cluster.end.format("%Y-%m-%dT%H:%M:%SZ"),
-                cluster.hosts.join(", "),
-                cluster.event_count,
-                cluster.error_count,
-                cluster.warning_count,
-                if cluster.cross_host {
-                    "  CROSS-HOST"
-                } else {
-                    ""
-                }
+                "{}",
+                tf(
+                    "  - {start} .. {end}  hosts: {hosts}  events: {count} ({errors} error, {warnings} warning){cross}",
+                    &[
+                        ("start", &cluster.start.format("%Y-%m-%dT%H:%M:%SZ").to_string()),
+                        ("end", &cluster.end.format("%Y-%m-%dT%H:%M:%SZ").to_string()),
+                        ("hosts", &cluster.hosts.join(", ")),
+                        ("count", &cluster.event_count.to_string()),
+                        ("errors", &cluster.error_count.to_string()),
+                        ("warnings", &cluster.warning_count.to_string()),
+                        ("cross", &cross)
+                    ]
+                )
             );
             for sample in &cluster.sample_events {
                 println!("      {}", format_merged_event_line(sample));
@@ -1152,39 +1430,56 @@ fn print_merged_text(merged: &MergedTimeline) {
 
     const TEXT_EVENT_LIMIT: usize = 200;
     println!(
-        "\nMerged timeline ({} dated event(s), showing up to {}):",
-        merged.matched_dated, TEXT_EVENT_LIMIT
+        "\n{}",
+        tf(
+            "\nMerged timeline ({dated} dated event(s), showing up to {limit}):",
+            &[
+                ("dated", &merged.matched_dated.to_string()),
+                ("limit", &TEXT_EVENT_LIMIT.to_string())
+            ]
+        )
+        .trim_start_matches('\n')
     );
     for item in merged.entries.iter().take(TEXT_EVENT_LIMIT) {
         println!("  {}", format_merged_event_line(item));
     }
     if merged.entries.len() > TEXT_EVENT_LIMIT {
         println!(
-            "  ... {} more dated event(s) omitted; use --json or raise --limit",
-            merged.entries.len() - TEXT_EVENT_LIMIT
+            "{}",
+            tf(
+                "  ... {n} more dated event(s) omitted; use --json or raise --limit",
+                &[("n", &(merged.entries.len() - TEXT_EVENT_LIMIT).to_string())]
+            )
         );
     }
 
     if !merged.undated.is_empty() {
         println!(
-            "\nUndated events ({}; not placed on the UTC axis):",
-            merged.undated.len()
+            "\n{}",
+            tf(
+                "\nUndated events ({n}; not placed on the UTC axis):",
+                &[("n", &merged.undated.len().to_string())]
+            )
+            .trim_start_matches('\n')
         );
         for item in merged.undated.iter().take(TEXT_EVENT_LIMIT) {
             println!("  {}", format_merged_event_line(item));
         }
         if merged.undated.len() > TEXT_EVENT_LIMIT {
             println!(
-                "  ... {} more undated event(s) omitted; use --json or raise --limit",
-                merged.undated.len() - TEXT_EVENT_LIMIT
+                "{}",
+                tf(
+                    "  ... {n} more undated event(s) omitted; use --json or raise --limit",
+                    &[("n", &(merged.undated.len() - TEXT_EVENT_LIMIT).to_string())]
+                )
             );
         }
     }
 
     if !merged.notes.is_empty() {
-        println!("\nNotes:");
+        println!("\n{}", t("\nNotes:").trim_start_matches('\n'));
         for note in &merged.notes {
-            println!("  - {note}");
+            println!("  - {}", lt(note));
         }
     }
 }
@@ -1195,7 +1490,7 @@ fn parse_kinds(kinds: &[String]) -> DiagResult<Vec<EventKind>> {
         let found = EventKind::ALL
             .into_iter()
             .find(|x| x.as_str().eq_ignore_ascii_case(k.trim()))
-            .ok_or_else(|| DiagError::Parse(format!("unknown event kind '{k}'")))?;
+            .ok_or_else(|| DiagError::Parse(tf("unknown event kind '{k}'", &[("k", k)])))?;
         out.push(found);
     }
     Ok(out)
@@ -1211,7 +1506,12 @@ fn parse_severities(severities: &[String]) -> DiagResult<Vec<Severity>> {
             "info" => Severity::Info,
             "debug" => Severity::Debug,
             "unknown" => Severity::Unknown,
-            other => return Err(DiagError::Parse(format!("unknown severity '{other}'"))),
+            other => {
+                return Err(DiagError::Parse(tf(
+                    "unknown severity '{other}'",
+                    &[("other", other)],
+                )))
+            }
         };
         out.push(found);
     }
@@ -1286,9 +1586,9 @@ fn cmd_notebook(
             let search_flags_used =
                 regex || case_sensitive || search_path.is_some() || !extensions.is_empty();
             if search_flags_used && search.is_none() {
-                return Err(DiagError::Parse(
-                    "--regex, --case-sensitive, --search-path and --ext require --search".into(),
-                ));
+                return Err(DiagError::Parse(t(
+                    "--regex, --case-sensitive, --search-path and --ext require --search",
+                )));
             }
             let search_section = search.map(|query| NotebookSearch {
                 query,
@@ -1338,11 +1638,29 @@ fn cmd_notebook(
             if json {
                 print_json(&record)?;
             } else {
-                println!("Notebook saved: {} ({})", record.name, record.id);
-                println!("  database: {}", db_path.display());
                 println!(
-                    "  query   : {}",
-                    serde_json::to_string(&record.query).unwrap_or_default()
+                    "{}",
+                    tf(
+                        "Notebook saved: {name} ({id})",
+                        &[("name", &record.name), ("id", &record.id)]
+                    )
+                );
+                println!(
+                    "{}",
+                    tf(
+                        "  database: {path}",
+                        &[("path", &db_path.display().to_string())]
+                    )
+                );
+                println!(
+                    "{}",
+                    tf(
+                        "  query   : {query}",
+                        &[(
+                            "query",
+                            &serde_json::to_string(&record.query).unwrap_or_default()
+                        )]
+                    )
                 );
             }
             Ok(0)
@@ -1354,7 +1672,13 @@ fn cmd_notebook(
             if json {
                 print_json(&notebooks)?;
             } else if notebooks.is_empty() {
-                println!("No saved notebooks in {}.", db_path.display());
+                println!(
+                    "{}",
+                    tf(
+                        "No saved notebooks in {path}.",
+                        &[("path", &db_path.display().to_string())]
+                    )
+                );
             } else {
                 for n in &notebooks {
                     let desc = if n.description.is_empty() {
@@ -1376,9 +1700,9 @@ fn cmd_notebook(
         } => {
             let db_path = resolve_db_path(db.as_deref());
             let store = Store::open(&db_path)?;
-            let record = store
-                .find_notebook(&notebook)?
-                .ok_or_else(|| DiagError::NotFound(format!("notebook not found: {notebook}")))?;
+            let record = store.find_notebook(&notebook)?.ok_or_else(|| {
+                DiagError::NotFound(tf("notebook not found: {name}", &[("name", &notebook)]))
+            })?;
             let imported = import_with_logging(&bundle, verbose, registry)?;
             let reader = open_archive(&bundle)?;
             let result = run_notebook(
@@ -1396,17 +1720,39 @@ fn cmd_notebook(
                 print_json(&result)?;
                 return Ok(0);
             }
-            println!("Notebook: {} ({})", record.name, record.id);
-            println!("Bundle  : {} [{}]", result.bundle_title, result.bundle_id);
+            println!(
+                "{}",
+                tf(
+                    "Notebook: {name} ({id})",
+                    &[("name", &record.name), ("id", &record.id)]
+                )
+            );
+            println!(
+                "{}",
+                tf(
+                    "Bundle  : {title} [{id}]",
+                    &[("title", &result.bundle_title), ("id", &result.bundle_id)]
+                )
+            );
             if let Some(search) = &result.search {
+                let truncated = if search.truncated {
+                    t(" (truncated)")
+                } else {
+                    String::new()
+                };
                 println!(
-                    "Search  : \"{}\" — {} hit(s), {} file(s) scanned, {} skipped (binary), {} skipped (filter){}",
-                    search.query,
-                    search.hits.len(),
-                    search.files_scanned,
-                    search.files_skipped_binary,
-                    search.files_skipped_filter,
-                    if search.truncated { " [truncated]" } else { "" }
+                    "{}",
+                    tf(
+                        "Search  : \"{query}\" — {hits} hit(s), {scanned} file(s) scanned, {binary} skipped (binary), {filtered} skipped (filter){truncated}",
+                        &[
+                            ("query", &search.query),
+                            ("hits", &search.hits.len().to_string()),
+                            ("scanned", &search.files_scanned.to_string()),
+                            ("binary", &search.files_skipped_binary.to_string()),
+                            ("filtered", &search.files_skipped_filter.to_string()),
+                            ("truncated", &truncated)
+                        ]
+                    )
                 );
                 for hit in &search.hits {
                     println!(
@@ -1416,22 +1762,28 @@ fn cmd_notebook(
                 }
             }
             if let Some(timeline) = &result.timeline {
+                let truncated = if timeline.truncated {
+                    t(" [truncated]")
+                } else {
+                    String::new()
+                };
                 println!(
-                    "Timeline: {} dated ({} shown), {} undated{}",
-                    timeline.matched_dated,
-                    timeline.entries.len(),
-                    timeline.matched_undated,
-                    if timeline.truncated {
-                        " [truncated]"
-                    } else {
-                        ""
-                    }
+                    "{}",
+                    tf(
+                        "Timeline: {dated} dated ({shown} shown), {undated} undated{truncated}",
+                        &[
+                            ("dated", &timeline.matched_dated.to_string()),
+                            ("shown", &timeline.entries.len().to_string()),
+                            ("undated", &timeline.matched_undated.to_string()),
+                            ("truncated", &truncated)
+                        ]
+                    )
                 );
                 for event in &timeline.entries {
                     let ts = event
                         .timestamp_utc
                         .map(|t| t.format("%Y-%m-%dT%H:%M:%SZ").to_string())
-                        .unwrap_or_else(|| "undated".to_string());
+                        .unwrap_or_else(|| t("undated").to_string());
                     println!(
                         "  [{}] {:<8} {} ({})",
                         ts,
@@ -1442,30 +1794,44 @@ fn cmd_notebook(
                 }
                 for event in &timeline.undated {
                     println!(
-                        "  [undated] {:<8} {} ({})",
-                        event.severity.as_str(),
-                        event.message,
-                        event.evidence.source_path
+                        "{}",
+                        tf(
+                            "  [undated] {severity} {message} ({path})",
+                            &[
+                                ("severity", event.severity.as_str()),
+                                ("message", &event.message),
+                                ("path", &event.evidence.source_path)
+                            ]
+                        )
                     );
                 }
             }
             if let Some(findings) = &result.findings {
-                println!("Findings: {}", findings.len());
+                println!(
+                    "{}",
+                    tf("Findings: {n}", &[("n", &findings.len().to_string())])
+                );
                 for f in findings {
+                    let f = diag_core::i18n::localize_finding(text::lang(), f);
                     println!(
-                        "  [{}] {}: {} ({}, {})",
-                        f.severity.as_str(),
-                        f.rule_id,
-                        f.title,
-                        f.category,
-                        format!("{:?}", f.trust_state).to_ascii_lowercase()
+                        "{}",
+                        tf(
+                            "  [{severity}] {rule}: {title} ({category}, {trust})",
+                            &[
+                                ("severity", &t(f.severity.as_str())),
+                                ("rule", &f.rule_id),
+                                ("title", &f.title),
+                                ("category", &t(&f.category)),
+                                ("trust", &t(&format!("{:?}", f.trust_state)))
+                            ]
+                        )
                     );
                 }
             }
             if !result.notes.is_empty() {
-                println!("Notes:");
+                println!("{}", t("Notes:"));
                 for note in &result.notes {
-                    println!("  - {note}");
+                    println!("  - {}", lt(note));
                 }
             }
             Ok(0)
@@ -1473,9 +1839,9 @@ fn cmd_notebook(
         NotebookCommand::Delete { notebook, db } => {
             let db_path = resolve_db_path(db.as_deref());
             let store = Store::open(&db_path)?;
-            let record = store
-                .find_notebook(&notebook)?
-                .ok_or_else(|| DiagError::NotFound(format!("notebook not found: {notebook}")))?;
+            let record = store.find_notebook(&notebook)?.ok_or_else(|| {
+                DiagError::NotFound(tf("notebook not found: {name}", &[("name", &notebook)]))
+            })?;
             store.delete_notebook(&record.id)?;
             if json {
                 print_json(&serde_json::json!({
@@ -1484,7 +1850,13 @@ fn cmd_notebook(
                     "name": record.name,
                 }))?;
             } else {
-                println!("Deleted notebook: {} ({})", record.name, record.id);
+                println!(
+                    "{}",
+                    tf(
+                        "Deleted notebook: {name} ({id})",
+                        &[("name", &record.name), ("id", &record.id)]
+                    )
+                );
             }
             Ok(0)
         }
@@ -1493,13 +1865,15 @@ fn cmd_notebook(
 
 fn passphrase_from_env(var: &str) -> DiagResult<String> {
     let value = std::env::var(var).map_err(|_| {
-        DiagError::Parse(format!(
-            "environment variable '{var}' is not set; it must hold the signing key passphrase"
+        DiagError::Parse(tf(
+            "environment variable '{var}' is not set; it must hold the signing key passphrase",
+            &[("var", var)],
         ))
     })?;
     if value.is_empty() {
-        return Err(DiagError::Parse(format!(
-            "environment variable '{var}' is empty; it must hold the signing key passphrase"
+        return Err(DiagError::Parse(tf(
+            "environment variable '{var}' is empty; it must hold the signing key passphrase",
+            &[("var", var)],
         )));
     }
     Ok(value)
@@ -1515,19 +1889,15 @@ fn cmd_manifest(
     registry: &AdapterRegistry,
 ) -> DiagResult<i32> {
     if sign_key.is_some() && output.is_none() {
-        return Err(DiagError::Parse(
-            "--sign-key requires --output so the exact signed manifest bytes are stored".into(),
-        ));
+        return Err(DiagError::Parse(t(
+            "--sign-key requires --output so the exact signed manifest bytes are stored",
+        )));
     }
     if signature_out.is_some() && sign_key.is_none() {
-        return Err(DiagError::Parse(
-            "--signature-out requires --sign-key".into(),
-        ));
+        return Err(DiagError::Parse(t("--signature-out requires --sign-key")));
     }
     if passphrase_env.is_some() && sign_key.is_none() {
-        return Err(DiagError::Parse(
-            "--passphrase-env requires --sign-key".into(),
-        ));
+        return Err(DiagError::Parse(t("--passphrase-env requires --sign-key")));
     }
     let bundle = import_with_logging(bundle_path, verbose, registry)?;
     let reader = open_archive(bundle_path)?;
@@ -1553,14 +1923,38 @@ fn cmd_manifest(
                 }
             };
             write_signature(&sig_path, &signature)?;
-            eprintln!("Manifest written to {}", path.display());
-            eprintln!("Signature written to {}", sig_path.display());
-            eprintln!("Key id      : {}", signature.key_id);
-            eprintln!("Public key  : {}", signature.public_key);
-            eprintln!("Share the public key out of band; verification trusts a signature only when --public-key matches it.");
+            eprintln!(
+                "{}",
+                tf(
+                    "Manifest written to {path}",
+                    &[("path", &path.display().to_string())]
+                )
+            );
+            eprintln!(
+                "{}",
+                tf(
+                    "Signature written to {path}",
+                    &[("path", &sig_path.display().to_string())]
+                )
+            );
+            eprintln!("{}", tf("Key id      : {v}", &[("v", &signature.key_id)]));
+            eprintln!(
+                "{}",
+                tf("Public key  : {v}", &[("v", &signature.public_key)])
+            );
+            eprintln!(
+                "{}",
+                t("Share the public key out of band; verification trusts a signature only when --public-key matches it.")
+            );
         } else {
             write_manifest(path, &manifest)?;
-            eprintln!("Manifest written to {}", path.display());
+            eprintln!(
+                "{}",
+                tf(
+                    "Manifest written to {path}",
+                    &[("path", &path.display().to_string())]
+                )
+            );
         }
     } else {
         print_text(&manifest_to_json(&manifest)?)?;
@@ -1588,20 +1982,35 @@ fn cmd_keygen(output: &Path, passphrase_env: Option<&str>, json: bool) -> DiagRe
         });
         print_json(&value)?;
     } else {
-        println!("Ed25519 signing key generated");
-        println!("  key file  : {}", output.display());
-        println!("  key id    : {}", key_file.key_id);
-        println!("  public key: {}", key_file.public_key);
+        println!("{}", t("Ed25519 signing key generated"));
         println!(
-            "  encrypted : {}",
-            if encrypted {
-                "yes (Argon2id + AES-256-GCM)"
-            } else {
-                "no"
-            }
+            "{}",
+            tf("  key file  : {v}", &[("v", &output.display().to_string())])
         );
-        println!("  WARNING   : {}", key_file.warning);
-        println!("  Note      : local keys are not a PKI or identity certificate; share the public key out of band.");
+        println!("{}", tf("  key id    : {v}", &[("v", &key_file.key_id)]));
+        println!(
+            "{}",
+            tf("  public key: {v}", &[("v", &key_file.public_key)])
+        );
+        println!(
+            "{}",
+            tf(
+                "  encrypted : {v}",
+                &[(
+                    "v",
+                    &if encrypted {
+                        t("yes (Argon2id + AES-256-GCM)")
+                    } else {
+                        t("no")
+                    }
+                )]
+            )
+        );
+        println!("{}", tf("  WARNING   : {v}", &[("v", &key_file.warning)]));
+        println!(
+            "{}",
+            t("  Note      : local keys are not a PKI or identity certificate; share the public key out of band.")
+        );
     }
     Ok(0)
 }
@@ -1615,23 +2024,29 @@ fn cmd_plugin_sign(
 ) -> DiagResult<i32> {
     let meta = std::fs::metadata(wasm_path).map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
-            DiagError::NotFound(format!("WASM plugin not found: {}", wasm_path.display()))
+            DiagError::NotFound(tf(
+                "WASM plugin not found: {path}",
+                &[("path", &wasm_path.display().to_string())],
+            ))
         } else {
             DiagError::Io(format!("{}: {e}", wasm_path.display()))
         }
     })?;
     if !meta.is_file() {
-        return Err(DiagError::Io(format!(
-            "{} is not a regular file",
-            wasm_path.display()
+        return Err(DiagError::Io(tf(
+            "{path} is not a regular file",
+            &[("path", &wasm_path.display().to_string())],
         )));
     }
     let max_bytes = WasmPluginLimits::default().max_module_bytes as u64;
     if meta.len() > max_bytes {
-        return Err(DiagError::LimitExceeded(format!(
-            "WASM plugin {} is {} bytes, limit is {max_bytes} bytes",
-            wasm_path.display(),
-            meta.len()
+        return Err(DiagError::LimitExceeded(tf(
+            "WASM plugin {path} is {size} bytes, limit is {limit} bytes",
+            &[
+                ("path", &wasm_path.display().to_string()),
+                ("size", &meta.len().to_string()),
+                ("limit", &max_bytes.to_string()),
+            ],
         )));
     }
     let wasm = std::fs::read(wasm_path)?;
@@ -1663,13 +2078,34 @@ fn cmd_plugin_sign(
         });
         print_json(&value)?;
     } else {
-        println!("WASM plugin signed");
-        println!("  wasm       : {}", wasm_path.display());
-        println!("  signature  : {}", sig_path.display());
-        println!("  key id     : {}", signature.key_id);
-        println!("  public key : {}", signature.public_key);
-        println!("  wasm sha256: {}", signature.manifest_sha256);
-        println!("  Note       : local keys are not a PKI; share the public key out of band and load with --plugin-signature/--plugin-public-key.");
+        println!("{}", t("WASM plugin signed"));
+        println!(
+            "{}",
+            tf(
+                "  wasm       : {v}",
+                &[("v", &wasm_path.display().to_string())]
+            )
+        );
+        println!(
+            "{}",
+            tf(
+                "  signature  : {v}",
+                &[("v", &sig_path.display().to_string())]
+            )
+        );
+        println!("{}", tf("  key id     : {v}", &[("v", &signature.key_id)]));
+        println!(
+            "{}",
+            tf("  public key : {v}", &[("v", &signature.public_key)])
+        );
+        println!(
+            "{}",
+            tf("  wasm sha256: {v}", &[("v", &signature.manifest_sha256)])
+        );
+        println!(
+            "{}",
+            t("  Note       : local keys are not a PKI; share the public key out of band and load with --plugin-signature/--plugin-public-key.")
+        );
     }
     Ok(0)
 }
@@ -1678,15 +2114,19 @@ fn resolve_public_key(value: &str) -> DiagResult<String> {
     let path = Path::new(value);
     if path.is_file() {
         let raw = read_manifest_file(path)?;
-        let parsed: serde_json::Value = serde_json::from_str(&raw)
-            .map_err(|e| DiagError::Parse(format!("public key file is not valid JSON: {e}")))?;
+        let parsed: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
+            DiagError::Parse(tf(
+                "public key file is not valid JSON: {e}",
+                &[("e", &e.to_string())],
+            ))
+        })?;
         let key = parsed
             .get("public_key")
             .and_then(|v| v.as_str())
             .ok_or_else(|| {
-                DiagError::Parse(format!(
-                    "{} does not contain a public_key field",
-                    path.display()
+                DiagError::Parse(tf(
+                    "{path} does not contain a public_key field",
+                    &[("path", &path.display().to_string())],
                 ))
             })?;
         return Ok(key.trim().to_string());
@@ -1697,16 +2137,21 @@ fn resolve_public_key(value: &str) -> DiagResult<String> {
 fn read_manifest_file(path: &Path) -> DiagResult<String> {
     let meta = std::fs::metadata(path).map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
-            DiagError::NotFound(format!("manifest not found: {}", path.display()))
+            DiagError::NotFound(tf(
+                "manifest not found: {path}",
+                &[("path", &path.display().to_string())],
+            ))
         } else {
             DiagError::Io(format!("{}: {e}", path.display()))
         }
     })?;
     if meta.len() > MAX_MANIFEST_FILE_BYTES {
-        return Err(DiagError::LimitExceeded(format!(
-            "manifest file is {} bytes, limit is {} bytes",
-            meta.len(),
-            MAX_MANIFEST_FILE_BYTES
+        return Err(DiagError::LimitExceeded(tf(
+            "manifest file is {size} bytes, limit is {limit} bytes",
+            &[
+                ("size", &meta.len().to_string()),
+                ("limit", &MAX_MANIFEST_FILE_BYTES.to_string()),
+            ],
         )));
     }
     Ok(std::fs::read_to_string(path)?)
@@ -1721,13 +2166,13 @@ fn cmd_verify(
     verbose: u8,
 ) -> DiagResult<i32> {
     if public_key.is_some() && signature_path.is_none() {
-        return Err(DiagError::Parse("--public-key requires --signature".into()));
+        return Err(DiagError::Parse(t("--public-key requires --signature")));
     }
-    log(verbose, 1, "Reading manifest");
+    log(verbose, 1, &t("Reading manifest"));
     let manifest_json = read_manifest_file(manifest_path)?;
     let signature_json = match signature_path {
         Some(p) => {
-            log(verbose, 1, "Reading signature");
+            log(verbose, 1, &t("Reading signature"));
             Some(read_manifest_file(p)?)
         }
         None => None,
@@ -1736,7 +2181,7 @@ fn cmd_verify(
         Some(value) => Some(resolve_public_key(value)?),
         None => None,
     };
-    log(verbose, 1, "Opening bundle and verifying");
+    log(verbose, 1, &t("Opening bundle and verifying"));
     let reader = open_archive(bundle_path)?;
     let report = verify_manifest_json_signed(
         reader.as_ref(),
@@ -1753,68 +2198,98 @@ fn cmd_verify(
         print_json(&report)?;
     } else {
         let s = &report.summary;
-        println!("Integrity verification");
-        println!("  bundle      : {}", bundle_path.display());
-        println!("  manifest    : {}", manifest_path.display());
+        println!("{}", t("Integrity verification"));
         println!(
-            "  schema      : {}",
-            if report.manifest_schema_valid {
-                "valid".to_string()
-            } else {
-                format!("INVALID ({})", report.manifest_schema_errors.join("; "))
-            }
+            "{}",
+            tf(
+                "  bundle      : {v}",
+                &[("v", &bundle_path.display().to_string())]
+            )
         );
         println!(
-            "  result      : {}",
-            if passed {
-                "INTEGRITY VERIFIED"
-            } else {
-                "FAILED / INCOMPLETE"
-            }
+            "{}",
+            tf(
+                "  manifest    : {v}",
+                &[("v", &manifest_path.display().to_string())]
+            )
         );
+        let schema = if report.manifest_schema_valid {
+            t("valid")
+        } else {
+            tf(
+                "INVALID ({errors})",
+                &[("errors", &report.manifest_schema_errors.join("; "))],
+            )
+        };
+        println!("{}", tf("  schema      : {v}", &[("v", &schema)]));
+        let result = if passed {
+            t("INTEGRITY VERIFIED")
+        } else {
+            t("FAILED / INCOMPLETE")
+        };
+        println!("{}", tf("  result      : {v}", &[("v", &result)]));
         match &report.signature {
-            None => println!("  signature   : not provided"),
+            None => println!("{}", t("  signature   : not provided")),
             Some(sig) => {
                 let trusted = match sig.trusted_key_match {
-                    Some(true) => "matches supplied key",
-                    Some(false) => "DOES NOT match supplied key",
-                    None => "no expected key supplied (self-asserted)",
+                    Some(true) => t("matches supplied key"),
+                    Some(false) => t("DOES NOT match supplied key"),
+                    None => t("no expected key supplied (self-asserted)"),
                 };
+                let detail = sig
+                    .detail
+                    .as_deref()
+                    .map(|d| format!(" — {}", lt(d)))
+                    .unwrap_or_default();
                 println!(
-                    "  signature   : {:?} (key {}, {}){}",
-                    sig.status,
-                    sig.key_id.as_deref().unwrap_or("unknown"),
-                    trusted,
-                    sig.detail
-                        .as_deref()
-                        .map(|d| format!(" — {d}"))
-                        .unwrap_or_default()
+                    "{}",
+                    tf(
+                        "  signature   : {status} (key {key}, {trusted}){detail}",
+                        &[
+                            ("status", &format!("{:?}", sig.status)),
+                            ("key", sig.key_id.as_deref().unwrap_or(&t("unknown"))),
+                            ("trusted", &trusted),
+                            ("detail", &detail)
+                        ]
+                    )
                 );
             }
         }
-        println!(
-            "  authenticity: {}",
-            match report.authenticity {
-                diag_core::AuthenticityStatus::SignedTrusted =>
-                    "SIGNED_TRUSTED — signature verified against supplied key; not a PKI identity",
-                diag_core::AuthenticityStatus::IntegrityVerifiedOnly =>
-                    "INTEGRITY VERIFIED ONLY — origin not authenticated",
-                diag_core::AuthenticityStatus::NotVerified =>
-                    "NOT VERIFIED — integrity is not authenticity",
+        let authenticity = match report.authenticity {
+            diag_core::AuthenticityStatus::SignedTrusted => {
+                t("SIGNED_TRUSTED — signature verified against supplied key; not a PKI identity")
             }
+            diag_core::AuthenticityStatus::IntegrityVerifiedOnly => {
+                t("INTEGRITY VERIFIED ONLY — origin not authenticated")
+            }
+            diag_core::AuthenticityStatus::NotVerified => {
+                t("NOT VERIFIED — integrity is not authenticity")
+            }
+        };
+        println!("{}", tf("  authenticity: {v}", &[("v", &authenticity)]));
+        println!(
+            "{}",
+            tf(
+                "  files       : {total} total, {ok} ok, {mismatched} mismatched, {missing} missing, {unexpected} unexpected, {unreadable} unreadable",
+                &[
+                    ("total", &s.files_total.to_string()),
+                    ("ok", &s.files_ok.to_string()),
+                    ("mismatched", &s.files_mismatched.to_string()),
+                    ("missing", &s.files_missing.to_string()),
+                    ("unexpected", &s.files_unexpected.to_string()),
+                    ("unreadable", &s.files_unreadable.to_string())
+                ]
+            )
         );
         println!(
-            "  files       : {} total, {} ok, {} mismatched, {} missing, {} unexpected, {} unreadable",
-            s.files_total,
-            s.files_ok,
-            s.files_mismatched,
-            s.files_missing,
-            s.files_unexpected,
-            s.files_unreadable
-        );
-        println!(
-            "  bundle      : {} field(s) checked, {} mismatched",
-            s.bundle_fields_checked, s.bundle_fields_mismatched
+            "{}",
+            tf(
+                "  bundle      : {checked} field(s) checked, {mismatched} mismatched",
+                &[
+                    ("checked", &s.bundle_fields_checked.to_string()),
+                    ("mismatched", &s.bundle_fields_mismatched.to_string())
+                ]
+            )
         );
         for f in &report.files {
             if f.status != diag_evidence::CheckStatus::Ok {
@@ -1822,36 +2297,53 @@ fn cmd_verify(
                     "  - {:?} {} {}",
                     f.status,
                     f.path,
-                    f.detail.as_deref().unwrap_or("")
+                    lt(f.detail.as_deref().unwrap_or(""))
                 );
             }
         }
         for c in &report.bundle_checks {
             if c.status != diag_evidence::CheckStatus::Ok {
                 println!(
-                    "  - {:?} {}: expected {}, actual {}",
-                    c.status, c.field, c.expected, c.actual
+                    "{}",
+                    tf(
+                        "  - {status} {field}: expected {expected}, actual {actual}",
+                        &[
+                            ("status", &format!("{:?}", c.status)),
+                            ("field", &c.field),
+                            ("expected", &c.expected),
+                            ("actual", &c.actual)
+                        ]
+                    )
                 );
             }
         }
         for e in &report.unexpected_entries {
-            println!("  - Unexpected {e}");
+            println!("{}", tf("  - Unexpected {entry}", &[("entry", e)]));
         }
         for note in &report.notes {
-            println!("  note        : {note}");
+            println!("{}", tf("  note        : {note}", &[("note", &lt(note))]));
         }
     }
     if passed {
         Ok(0)
     } else {
         let message = if !report.integrity_verified {
-            "integrity verification failed or was incomplete"
+            t("integrity verification failed or was incomplete")
         } else {
-            "manifest signature verification failed"
+            t("manifest signature verification failed")
         };
-        let err = DiagError::Verification(message.into());
+        let err = DiagError::Verification(message);
         if !json {
-            eprintln!("error[{}]: {}", err.code(), err);
+            eprintln!(
+                "{}",
+                tf(
+                    "error[{code}]: {message}",
+                    &[
+                        ("code", err.code()),
+                        ("message", &err.localized(text::lang()).to_string())
+                    ]
+                )
+            );
         }
         Ok(err.exit_code())
     }
@@ -1878,9 +2370,9 @@ fn same_file(a: &Path, b: &Path) -> bool {
 fn write_output(path: &Path, content: &str, force: bool, protected: &[&Path]) -> DiagResult<()> {
     for p in protected {
         if same_file(path, p) {
-            return Err(DiagError::Export(format!(
-                "refusing to write output over input file {}",
-                p.display()
+            return Err(DiagError::Export(tf(
+                "refusing to write output over input file {path}",
+                &[("path", &p.display().to_string())],
             )));
         }
     }
@@ -1893,9 +2385,9 @@ fn write_output(path: &Path, content: &str, force: bool, protected: &[&Path]) ->
     }
     let mut file = opts.open(path).map_err(|e| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {
-            DiagError::Export(format!(
-                "refusing to overwrite existing file {} (pass --force to replace it)",
-                path.display()
+            DiagError::Export(tf(
+                "refusing to overwrite existing file {path} (pass --force to replace it)",
+                &[("path", &path.display().to_string())],
             ))
         } else {
             DiagError::Io(format!("{}: {e}", path.display()))
@@ -1922,17 +2414,18 @@ fn cmd_export(
     verbose: u8,
     registry: &AdapterRegistry,
 ) -> DiagResult<i32> {
-    log(verbose, 1, "Importing bundle");
-    let bundle = import_with_logging(bundle_path, verbose, registry)?;
+    log(verbose, 1, &t("Importing bundle"));
+    let mut bundle = import_with_logging(bundle_path, verbose, registry)?;
+    diag_core::i18n::localize_bundle_derived(text::lang(), &mut bundle);
 
     let diff = match diff_with {
         Some(other) => {
             if same_file(bundle_path, other) {
-                return Err(DiagError::Parse(
-                    "--diff-with must refer to a different bundle".into(),
-                ));
+                return Err(DiagError::Parse(t(
+                    "--diff-with must refer to a different bundle",
+                )));
             }
-            log(verbose, 1, "Importing comparison bundle");
+            log(verbose, 1, &t("Importing comparison bundle"));
             let other_bundle = import_with_logging(other, verbose, registry)?;
             // The exported bundle is the "before" side; --diff-with is the "after" side.
             let b_reader = open_archive(bundle_path)?;
@@ -1991,20 +2484,29 @@ fn cmd_export(
     match output {
         Some(path) => {
             write_output(path, &content, force, &protected)?;
+            let redaction = if options.redaction.is_some() {
+                t("on")
+            } else {
+                t("OFF")
+            };
             eprintln!(
-                "Exported {} report ({}, redaction {}) to {}",
-                match format {
-                    ExportFormat::Html => "HTML",
-                    ExportFormat::Markdown => "Markdown",
-                    ExportFormat::Json => "JSON",
-                },
-                REPORT_FORMAT_VERSION,
-                if options.redaction.is_some() {
-                    "on"
-                } else {
-                    "OFF"
-                },
-                path.display()
+                "{}",
+                tf(
+                    "Exported {format} report ({version}, redaction {redaction}) to {path}",
+                    &[
+                        (
+                            "format",
+                            match format {
+                                ExportFormat::Html => "HTML",
+                                ExportFormat::Markdown => "Markdown",
+                                ExportFormat::Json => "JSON",
+                            }
+                        ),
+                        ("version", REPORT_FORMAT_VERSION),
+                        ("redaction", &redaction),
+                        ("path", &path.display().to_string())
+                    ]
+                )
             );
         }
         None => print_text(&content)?,
@@ -2030,12 +2532,13 @@ fn cmd_adapters(json: bool, registry: &AdapterRegistry) -> DiagResult<i32> {
         return Ok(0);
     }
     for a in registry.adapters() {
+        let name = diag_core::i18n::localize_adapter_name(text::lang(), a.name());
         println!(
             "{:<12} {:<20} v{:<8} [{}]",
             a.id(),
-            a.name(),
+            name,
             a.version(),
-            a.status().as_str()
+            t(a.status().as_str())
         );
     }
     Ok(0)
@@ -2050,14 +2553,14 @@ fn build_registry(
     verbose: u8,
 ) -> DiagResult<AdapterRegistry> {
     if plugin_signature.is_some() != plugin_public_key.is_some() {
-        return Err(DiagError::Parse(
-            "--plugin-signature and --plugin-public-key must be supplied together".into(),
-        ));
+        return Err(DiagError::Parse(t(
+            "--plugin-signature and --plugin-public-key must be supplied together",
+        )));
     }
     if plugin_signature.is_some() && plugins.is_empty() {
-        return Err(DiagError::Parse(
-            "--plugin-signature/--plugin-public-key require at least one --plugin".into(),
-        ));
+        return Err(DiagError::Parse(t(
+            "--plugin-signature/--plugin-public-key require at least one --plugin",
+        )));
     }
     let expected_key = match plugin_public_key {
         Some(value) => Some(resolve_public_key(value)?),
@@ -2084,20 +2587,26 @@ fn build_registry(
         };
         let id = plugin.info().id.clone();
         if registry.get(&id).is_some() {
-            return Err(DiagError::Adapter(format!(
-                "WASM plugin '{}' ({}) declares id '{id}', which collides with an adapter that is already registered; refusing to override it",
-                plugin.info().name,
-                path.display()
+            return Err(DiagError::Adapter(tf(
+                "WASM plugin '{name}' ({path}) declares id '{id}', which collides with an adapter that is already registered; refusing to override it",
+                &[
+                    ("name", &plugin.info().name),
+                    ("path", &path.display().to_string()),
+                    ("id", &id),
+                ],
             )));
         }
         log(
             verbose,
             1,
-            &format!(
-                "Loaded WASM plugin '{id}' v{} from {} (sha256 {})",
-                plugin.info().version,
-                path.display(),
-                plugin.sha256()
+            &tf(
+                "Loaded WASM plugin '{id}' v{version} from {path} (sha256 {sha})",
+                &[
+                    ("id", &id),
+                    ("version", &plugin.info().version),
+                    ("path", &path.display().to_string()),
+                    ("sha", plugin.sha256()),
+                ],
             ),
         );
         registry.register(Box::new(WasmAdapter::new(plugin)));
@@ -2113,6 +2622,7 @@ fn run(cli: Cli) -> DiagResult<i32> {
         archive_passphrase_env,
         plugin_signature,
         plugin_public_key,
+        lang: _,
         command,
     } = cli;
     let passphrase = match archive_passphrase_env.as_deref() {
@@ -2298,23 +2808,52 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some(diag_adapter_wasm::RUNNER_ARG) {
         std::process::exit(diag_adapter_wasm::run_runner_stdio());
     }
-    let cli = Cli::parse();
+    let raw_args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    text::set_lang(text::detect_lang(&raw_args));
+    let cmd = text::localize_command(Cli::command());
+    let matches = match cmd.try_get_matches_from(raw_args) {
+        Ok(m) => m,
+        Err(e) => {
+            let code = e.exit_code();
+            let is_help = matches!(
+                e.kind(),
+                clap::error::ErrorKind::DisplayHelp
+                    | clap::error::ErrorKind::DisplayVersion
+                    | clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+            );
+            if is_help {
+                let _ = e.print();
+            } else {
+                let rendered = e.render().to_string();
+                eprint!("{}", text::localize_clap_error(&rendered));
+            }
+            std::process::exit(code);
+        }
+    };
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let json = cli.json;
     match run(cli) {
         Ok(code) => std::process::exit(code),
         Err(err) => {
+            let localized = err.localized(text::lang());
             if json {
                 let value = serde_json::json!({
                     "ok": false,
                     "error": {
                         "code": err.code(),
-                        "message": err.to_string(),
+                        "message": localized.to_string(),
                         "exit_code": err.exit_code(),
                     }
                 });
                 eprintln!("{value}");
             } else {
-                eprintln!("error[{}]: {}", err.code(), err);
+                eprintln!(
+                    "{}",
+                    tf(
+                        "error[{code}]: {message}",
+                        &[("code", err.code()), ("message", &localized.to_string())]
+                    )
+                );
             }
             std::process::exit(err.exit_code());
         }
@@ -2372,5 +2911,65 @@ mod tests {
             ".log"
         ])
         .is_ok());
+    }
+
+    #[test]
+    fn every_help_string_has_chinese_translation() {
+        fn walk(cmd: &clap::Command, missing: &mut Vec<String>) {
+            for s in [cmd.get_about(), cmd.get_long_about()]
+                .into_iter()
+                .flatten()
+            {
+                let s = s.to_string();
+                if !s.is_empty() && !text::has_translation(&s) {
+                    missing.push(format!("{}: {s}", cmd.get_name()));
+                }
+            }
+            for a in cmd.get_arguments() {
+                for s in [a.get_help(), a.get_long_help()].into_iter().flatten() {
+                    let s = s.to_string();
+                    if !s.is_empty() && !text::has_translation(&s) {
+                        missing.push(format!("{} {}: {s}", cmd.get_name(), a.get_id()));
+                    }
+                }
+            }
+            for sub in cmd.get_subcommands() {
+                walk(sub, missing);
+            }
+        }
+        let mut cmd = Cli::command();
+        cmd.build();
+        let mut missing = Vec::new();
+        walk(&cmd, &mut missing);
+        assert!(
+            missing.is_empty(),
+            "missing Chinese CLI help translations: {missing:#?}"
+        );
+    }
+
+    #[test]
+    fn chinese_help_is_rendered() {
+        text::set_lang(diag_core::i18n::Lang::ZhCn);
+        let mut cmd = text::localize_command(Cli::command());
+        let help = cmd.render_help().to_string();
+        text::set_lang(diag_core::i18n::Lang::En);
+        assert!(help.contains("用法："), "{help}");
+        assert!(help.contains("子命令"), "{help}");
+        assert!(!help.contains("Usage:"), "{help}");
+        assert!(help.contains("通用支持包工作台"), "{help}");
+    }
+
+    #[test]
+    fn detects_language_from_args_and_env() {
+        use std::ffi::OsString;
+        let args = vec![
+            OsString::from("diag-harbor"),
+            OsString::from("--lang"),
+            OsString::from("zh-CN"),
+            OsString::from("inspect"),
+        ];
+        assert_eq!(text::detect_lang(&args), diag_core::i18n::Lang::ZhCn);
+        let args = vec![OsString::from("diag-harbor"), OsString::from("--lang=en")];
+        assert_eq!(text::detect_lang(&args), diag_core::i18n::Lang::En);
     }
 }

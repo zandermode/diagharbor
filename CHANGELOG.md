@@ -2,6 +2,31 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] — 2026-12-29
+
+Backend/CLI localization, lazy language pack and cross-platform verification.
+
+### Added
+
+- **Rust backend localization (`diag-core::i18n`)** — `Lang { En, ZhCn }`, `tr`/`trf`/`interpolate`, `localize_text` (exact catalog, template patterns with placeholders, source-check composites), `DiagError::localized`, `SecurityViolation::localized`, `localize_finding`, `localize_adapter_name`, `localize_bundle_derived`, `localize_summary_derived` and `localize_text_list`. Canonical IR, SQLite rows and JSON keys stay English; localization happens at presentation boundaries.
+- **Desktop backend localization** — a process-wide language set by the new `set_language` Tauri command; `ApiError` messages, `DiagError` envelopes, adapter display names, built-in finding titles/descriptions, adapter limitations/warnings/notes, source-check details, merge/notebook notes, bundle-derived DTO fields and import progress messages are localized. The frontend calls `set_language` on start-up and on every language switch.
+- **CLI localization** — new global `--lang <en|zh-CN>` flag and `DIAGHARBOR_LANG` environment variable. `crates/diag-cli/src/text.rs` + `text/zh.rs` localize `--help` for every command and argument (with Chinese headings), human-readable text output for all commands, `-v` logs, CLI-owned errors and error envelopes; bundle-derived findings/limitations/notes use the `diag-core` catalog. `--json` keeps stable English keys and enum values (the error `message` field is localized). A unit test fails if a clap help string lacks a Chinese entry.
+- **Headless desktop smoke test** — `diagharbor-desktop --smoke-test` exercises the adapter registry, synthetic bundle import, Markdown/HTML report rendering, local store and localization without opening a window or touching user data; wired into the CI `desktop-build` matrix on Windows, Linux and macOS.
+- **Linux GUI E2E in CI** — new `desktop-e2e-linux` job installs `webkit2gtk-driver` and `xvfb`, builds the E2E binary and runs `e2e/desktop-e2e.mjs` under `xvfb-run` with `WebKitWebDriver`. The E2E script now picks the platform-appropriate binary name and driver.
+- **`docs/LOCALIZATION.md`** — localization design, scope and remaining limitations.
+
+### Changed
+
+- **Lazy Chinese dictionary chunk** — the zh-CN dictionary moved to `src/lib/locales/zh-CN.ts`, dynamically imported by `locales/index.ts`; `main.tsx` preloads the active language and syncs the backend before the first render. English users no longer download the ~68 kB zh-CN chunk; the first render waits only for the language the user actually selected. Unused dictionary keys were pruned.
+- **Package metadata** — `apps/desktop/package-lock.json` root version synced from the stale `0.1.0` to `0.5.0`; `package.json`, `tauri.conf.json`, workspace crates and `docs/FORMAT_SUPPORT.md` bumped to **0.5.0**.
+
+### Known limitations (0.5.0)
+
+- **Report templates remain English** — HTML/Markdown/JSON reports exported from the CLI or desktop keep English section headings and labels; bundle-derived findings, limitations and notes are localized before rendering. See `docs/LOCALIZATION.md`.
+- **Third-party content and some low-level details stay English** — raw log/file contents, producer findings from imported third-party bundles (DevDiag, ReproPack), OS/package/service names, Rust/OS/SQLite error details without a catalog entry, and clap's built-in parse-error phrasing beyond common phrases.
+- **Chunk total vs first load** — lazy loading reduces what each user downloads (English users never fetch the zh-CN chunk), not the sum of every emitted chunk (~596 kB raw / ~186 kB gzip including React 19 and both languages). Unused keys were pruned, but the sum is dominated by the React runtime and the language pack; further reduction would require dropping a language or replacing React.
+- **Platform verification** — Windows 11 x64 is verified locally (tests, CLI, release build, WebDriver E2E, `--smoke-test` in English and zh-CN). Linux and macOS are verified headlessly in CI (`--smoke-test`, backend/frontend tests, bundles); Linux GUI E2E runs in CI under `xvfb`. The v0.5.0 CI jobs were added in this release and their results are on the v0.5.0 GitHub Actions run. No physical Linux desktop or macOS machine was available in this environment, so installers were not launched on physical Linux/macOS hardware, and macOS has no WebDriver E2E.
+
 ## [0.4.2] — 2026-12-28
 
 Frontend performance and UI polish.
@@ -200,7 +225,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/zandermode/diagharbor/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/zandermode/diagharbor/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/zandermode/diagharbor/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/zandermode/diagharbor/compare/v0.3.0...v0.4.0

@@ -44,7 +44,7 @@ describe("I18nProvider language switching", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "switch-zh" }));
 
-    expect(screen.getByTestId("lang").textContent).toBe("zh-CN");
+    await waitFor(() => expect(screen.getByTestId("lang").textContent).toBe("zh-CN"));
     expect(screen.getByTestId("label").textContent).toBe("仪表盘");
     expect(screen.getByTestId("template").textContent).toBe("host · sosreport · 2 个事件");
     expect(window.localStorage.getItem("diagharbor.language")).toBe("zh-CN");
@@ -52,7 +52,7 @@ describe("I18nProvider language switching", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "switch-en" }));
 
-    expect(screen.getByTestId("lang").textContent).toBe("en");
+    await waitFor(() => expect(screen.getByTestId("lang").textContent).toBe("en"));
     expect(screen.getByTestId("label").textContent).toBe("Dashboard");
     expect(window.localStorage.getItem("diagharbor.language")).toBe("en");
     await waitFor(() => expect(document.documentElement.lang).toBe("en"));

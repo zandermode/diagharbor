@@ -83,6 +83,7 @@ export function errorMessage(err: unknown): string {
 // --- application -----------------------------------------------------------
 
 export const getAppInfo = () => call<AppInfo>("get_app_info");
+export const setBackendLanguage = (language: string) => call<void>("set_language", { language });
 export const listAdapters = () => call<AdapterDto[]>("list_adapters");
 export const loadPlugin = (path: string, signaturePath?: string | null, publicKey?: string | null) =>
   call<AdapterDto>("load_plugin", {
