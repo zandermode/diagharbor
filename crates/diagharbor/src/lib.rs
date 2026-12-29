@@ -265,3 +265,76 @@ pub mod analysis {
     pub use diag_search::{search_reader, SearchHit, SearchOptions, SearchResult};
     pub use diag_timeline::{build_timeline as timeline_for_events, Timeline, TimelineQuery};
 }
+
+/// One-click issue reporting for third-party applications.
+///
+/// Open a bundle (or collect the local system first), render a redacted draft
+/// for GitHub Issues, GitLab Issues or Jira, and optionally create the issue
+/// through the tracker API.
+pub mod issue {
+    pub use diag_issue::{
+        create_issue, credentials_from_env, render_issue_draft, resolve_jira_base_url,
+        resolve_token, CreatedIssue, DraftRedaction, IssueCredentials, IssueDraft, IssueOptions,
+        IssueSummary, IssueTarget, DEFAULT_JIRA_ISSUE_TYPE, DEFAULT_MAX_FINDINGS,
+        ISSUE_DRAFT_VERSION,
+    };
+
+    use crate::open_bundle;
+    use diag_collect::{collect_system, write_collection, CollectionOptions};
+    use diag_core::{DiagError, DiagResult};
+    use std::path::Path;
+
+    /// Result of [`submit`]: the rendered draft and, when credentials were
+    /// supplied, the issue created by the tracker.
+    #[derive(Debug, Clone)]
+    pub struct IssueOutcome {
+        pub draft: IssueDraft,
+        pub created: Option<CreatedIssue>,
+    }
+
+    /// Render a redacted issue draft from a bundle path using the default adapter registry.
+    pub fn draft_from_path(
+        path: impl AsRef<Path>,
+        options: &IssueOptions,
+    ) -> DiagResult<IssueDraft> {
+        let bundle = open_bundle(path)?;
+        render_issue_draft(&bundle, options)
+    }
+
+    /// Open the bundle, render the draft and, when `credentials` is `Some`,
+    /// create the issue through the tracker API.
+    pub fn submit(
+        path: impl AsRef<Path>,
+        options: &IssueOptions,
+        credentials: Option<&IssueCredentials>,
+    ) -> DiagResult<IssueOutcome> {
+        let draft = draft_from_path(path, options)?;
+        let created = match credentials {
+            Some(credentials) => Some(create_issue(&draft, credentials)?),
+            None => None,
+        };
+        Ok(IssueOutcome { draft, created })
+    }
+
+    /// One-click diagnostic bundle generation and issue reporting: collect the
+    /// local system into `output` (directory or `.zip`), open the resulting
+    /// collection, render the draft and optionally create the issue.
+    pub fn collect_and_submit(
+        collect: &CollectionOptions,
+        output: impl AsRef<Path>,
+        force: bool,
+        options: &IssueOptions,
+        credentials: Option<&IssueCredentials>,
+    ) -> DiagResult<IssueOutcome> {
+        let output = output.as_ref();
+        if output.exists() && !force {
+            return Err(DiagError::Export(format!(
+                "refusing to overwrite existing output {} (pass force to replace it)",
+                output.display()
+            )));
+        }
+        let collection = collect_system(collect)?;
+        write_collection(&collection, output, force)?;
+        submit(output, options, credentials)
+    }
+}

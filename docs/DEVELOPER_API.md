@@ -60,6 +60,10 @@ fn main() -> diagharbor::DiagResult<()> {
 | `collect::collect_system(&CollectionOptions)` | Collect local system facts into an in-memory collection |
 | `collect::write_collection(&collection, path, force)` | Write a collection as a directory or `.zip` |
 | `analysis::redact_text(text, &RedactionConfig)` | Apply the built-in redaction rules to arbitrary text |
+| `issue::draft_from_path(path, &IssueOptions)` | Open a bundle and render a redacted GitHub/GitLab/Jira issue draft |
+| `issue::submit(path, &IssueOptions, Option<&IssueCredentials>)` | Render the draft and, with credentials, create the issue through the tracker API |
+| `issue::collect_and_submit(&CollectionOptions, out, force, &IssueOptions, Option<&IssueCredentials>)` | One-click: collect the local system into `out`, open it and draft/submit the issue |
+| `issue::credentials_from_env(target, token_env)` | Resolve tracker credentials from environment variables only |
 
 ### Modules
 
@@ -72,6 +76,10 @@ fn main() -> diagharbor::DiagResult<()> {
 - `diagharbor::analysis` — `SearchOptions`, `SearchResult`, `TimelineQuery`,
   `Timeline`, `DiffOptions`, `BundleDiff`, `MergeOptions`, `MergedTimeline`,
   `RedactionConfig`, `redact_text`, …
+- `diagharbor::issue` — `IssueTarget`, `IssueOptions`, `IssueDraft`,
+  `IssueCredentials`, `CreatedIssue`, `IssueOutcome`, `render_issue_draft`,
+  `create_issue`, `draft_from_path`, `submit`, `collect_and_submit`
+  (see [INTEGRATIONS.md](INTEGRATIONS.md)).
 
 ### Stability policy
 
@@ -96,6 +104,10 @@ diag-harbor spec --json
 # Print a bundled JSON Schema (bundle, event, finding, manifest, collection, or all)
 diag-harbor schema collection
 diag-harbor schema all --json
+
+# Draft or create a tracker issue from a bundle (tokens come from environment variables)
+diag-harbor issue bundle.zip --target github --repo acme/app --json
+diag-harbor issue --collect support-bundle.zip --target jira --project OPS --create
 ```
 
 Exit codes are stable: `2` usage (clap), `3` not found / IO, `4` archive /

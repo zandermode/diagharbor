@@ -140,3 +140,49 @@ fn opens_searches_timelines_and_reports_a_collection() {
     assert_eq!(merged.hosts.len(), 2);
     assert!(merged.entries.len() >= 2);
 }
+
+#[test]
+fn issue_module_renders_drafts_and_collects_one_click() {
+    let dir = tempdir().unwrap();
+    let bundle_dir = make_collection(dir.path());
+    let options = diagharbor::issue::IssueOptions {
+        target: diagharbor::issue::IssueTarget::GitHub,
+        repository: Some("acme/app".into()),
+        labels: vec!["support".into()],
+        ..Default::default()
+    };
+    let outcome = diagharbor::issue::submit(&bundle_dir, &options, None).unwrap();
+    assert!(outcome.created.is_none());
+    assert_eq!(
+        outcome.draft.endpoint,
+        "https://api.github.com/repos/acme/app/issues"
+    );
+    assert_eq!(
+        outcome.draft.payload["labels"],
+        serde_json::json!(["support"])
+    );
+    assert!(outcome.draft.redaction.applied);
+    assert!(!outcome.draft.body.contains(SECRET));
+    assert!(outcome.draft.body.contains("## Summary"));
+
+    // One-click: collect into a new directory and draft from it.
+    let log = dir.path().join("app.log");
+    let out_dir = dir.path().join("one-click");
+    let collect_options = diagharbor::collect::CollectionOptions {
+        redact: true,
+        logs: vec![log],
+        ..diagharbor::collect::CollectionOptions::default()
+    };
+    let outcome =
+        diagharbor::issue::collect_and_submit(&collect_options, &out_dir, false, &options, None)
+            .unwrap();
+    assert!(out_dir.join("collection.json").is_file());
+    assert_eq!(outcome.draft.summary.adapter_id, "diagharbor-collect");
+    assert!(!outcome.draft.body.contains(SECRET));
+
+    // Refuses to overwrite an existing collection without force.
+    let err =
+        diagharbor::issue::collect_and_submit(&collect_options, &out_dir, false, &options, None)
+            .unwrap_err();
+    assert_eq!(err.exit_code(), 7);
+}

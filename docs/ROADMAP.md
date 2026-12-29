@@ -10,7 +10,7 @@ The four product stages from the original plan map onto this roadmap as follows:
 | --- | --- | --- |
 | 1. Diagnostic tool | Cross-platform CLI, system collection, log redaction, diagnostic bundle export | **Done** — `diag-harbor` CLI (inspect, search, timeline, diff, verify, export, …), system collection `diag-collect` + `diag-harbor collect` (v0.6.0), `diag-redact` default redaction, offline HTML/Markdown/JSON reports |
 | 2. Open standard | Diagnostic bundle format specification, plugin SDK, developer API | **Done** — versioned [SPECIFICATION.md](SPECIFICATION.md) v1.0 (IR, DiagHarbor Collection, manifest, report, plugin ABI), JSON Schemas incl. `collection.schema.json` (`diag-harbor spec` / `schema`), guest plugin SDK `diag-plugin-sdk` + reference guest plugin `diag-plugin-example`, `plugin-verify` / `--require-plugin-signature`, stable developer API facade crate `diagharbor` ([DEVELOPER_API.md](DEVELOPER_API.md)) (v0.7.0) |
-| 3. Developer ecosystem | GitHub Issues, GitLab, Jira integrations; one-click diagnostic bundles from third-party apps | **Planned** |
+| 3. Developer ecosystem | GitHub Issues, GitLab, Jira integrations; one-click diagnostic bundles from third-party apps | **Done** — `diag-issue` crate + `diag-harbor issue` (redacted Markdown drafts, `--create` via GitHub/GitLab/Jira HTTP APIs with env-only tokens, `--collect` one-click bundles, `--out` draft JSON), `diagharbor::issue` facade (`submit`, `collect_and_submit`), [INTEGRATIONS.md](INTEGRATIONS.md) (v0.8.0) |
 | 4. Team infrastructure | Self-hosted diagnostic center, team permissions, bundle management and fault analysis | **Planned** |
 
 ## Phase 0 — Foundation & architecture · Done
@@ -112,6 +112,16 @@ The four product stages from the original plan map onto this roadmap as follows:
 - [x] Reference guest plugin `crates/diag-plugin-example` (toy Acme WASM capsule) that builds for `wasm32-unknown-unknown` with zero host imports and loads in the real sandboxed runtime
 - [x] Plugin signature policy: `diag-harbor plugin-verify <WASM> --signature --public-key` (exit 6 on failure) and global `--require-plugin-signature` to reject unsigned plugins
 - [x] Stable developer API facade crate `crates/diagharbor` (`API_VERSION` 1.0): `open_bundle*`, `search_bundle`, `build_timeline`, `compare_bundles`, `merge_bundles`, `report::render`, `collect::*`, `analysis::*`, `adapters::*`; documented in `docs/DEVELOPER_API.md`
+
+## Phase 8 — Developer ecosystem (v0.8.0) · Done
+
+- [x] `diag-issue` crate: `render_issue_draft` builds a redacted Markdown issue draft (summary table, severity-ordered findings with evidence and recommendations, limitations, provenance footer) with tracker-specific endpoint and JSON payload for GitHub Issues, GitLab Issues and Jira
+- [x] `create_issue` submits the draft through the tracker HTTP API (GitHub Bearer + API version header, GitLab `PRIVATE-TOKEN`, Jira Basic auth) with connect/total timeouts and stable error mapping (401/403 → `E_OTHER`, 404 → `E_NOT_FOUND`, 400/422 → `E_PARSE`)
+- [x] Credentials from environment variables only (`GITHUB_TOKEN`/`GH_TOKEN`, `GITLAB_TOKEN`, `JIRA_TOKEN` + `JIRA_EMAIL`, optional `--token-env VAR`, `JIRA_BASE_URL`); tokens are never accepted on argv
+- [x] `diag-harbor issue [BUNDLE]` CLI command: `--target`, `--repo`, `--project`, `--jira-base`, `--api-base`, `--title`, `--label`, `--issue-type`, `--note`, `--no-redact`, `--max-findings`, `--create`, `--token-env`, `--out`, `--force`, `--json`, localized help/output
+- [x] One-click diagnostic bundle generation from third-party apps: `issue --collect OUT` collects the local system into a DiagHarbor Collection, then drafts from it; `diagharbor::issue::collect_and_submit` / `submit` / `draft_from_path` expose the same flow to Rust applications
+- [x] Tests: `diag-issue` unit tests plus integration tests against a local `TcpListener` mock tracker (exact request line, auth headers, payloads, response parsing, error mapping); CLI integration tests for drafts, `--create`, `--out`, `--collect` and invalid invocations; facade tests
+- [x] Documentation: `docs/INTEGRATIONS.md`, DEVELOPER_API / ARCHITECTURE / LOCALIZATION / TESTING updates, README (English and Chinese)
 
 ## Future work
 

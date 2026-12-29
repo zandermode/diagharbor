@@ -22,6 +22,7 @@ diag-collect.workspace = true
 diag-core.workspace = true
 diag-diff.workspace = true
 diag-evidence.workspace = true
+diag-issue.workspace = true
 diag-merge.workspace = true
 diag-notebook.workspace = true
 diag-redact.workspace = true

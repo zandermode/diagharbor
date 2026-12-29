@@ -12,7 +12,7 @@ DiagHarbor 是一个通用、与格式无关、隐私优先的支持包（suppor
 
 它不是日志查看器，也不是监控工具，而是面向支持工程师、SRE、平台团队和事件响应人员的证据工作台，用于处理来自客户、现场工程师和生产主机的诊断包。
 
-> 状态：**v0.7.0 — 开放标准（格式规范 v1.0、插件 SDK、开发者 API）。** v0.7.0 实现了产品路线图的第二阶段：版本化的[格式规范](docs/SPECIFICATION.md)（可通过 `diag-harbor spec` 与 `diag-harbor schema` 查看）、DiagHarbor 采集包的 JSON Schema（`schemas/collection.schema.json`）、面向插件的 WebAssembly 客户端 SDK（`diag-plugin-sdk`）及参考插件（`diag-plugin-example`，示例 Acme WASM 胶囊格式）、`plugin-verify` 与 `--require-plugin-signature` 策略，以及稳定的开发者 API 门面 crate [`diagharbor`](docs/DEVELOPER_API.md)（打开、搜索、时间线、对比、合并、报告、采集）。v0.6.0 实现了产品路线图的第一阶段：`diag-harbor collect` 只读采集本地系统信息（主机/操作系统、硬件、进程、网络接口、DNS），可选日志尾部（`--log`、`--system-logs`），并写出 DiagHarbor 采集包（目录或 `.zip`），默认脱敏（`--no-redact` 可关闭）；新的 `diagharbor-collect` 适配器可将采集包重新导入统一 IR，桌面端适配器列表与徽章也已识别它。v0.5.3 将 macOS 的 CI 与 Release 任务迁移到 Intel `macos-15-intel` runner，并构建通用（`x86_64` + `arm64`）macOS 应用/dmg，避免 GitHub 托管 arm64 runner 容量不足导致 v0.5.0–v0.5.2 的 macOS 任务被取消；应用代码与 0.5.0 相同。v0.5.2 为 Linux 端到端测试解析 `/usr/bin/WebKitWebDriver`（tauri-driver 需要路径而非裸命令名）；应用代码与 0.5.0 相同。 v0.5.0 将简体中文语言包从桌面界面扩展到 Rust 后端与 CLI：桌面后端在展示边界本地化 API 错误、适配器显示名称、内置发现项的标题/描述、限制说明、备注、源检查细节与导入进度，而规范 IR、SQLite 数据与 JSON 键仍保持英文；前端在启动和每次切换语言时同步后端语言。`diag-harbor --lang zh-CN`（或 `DIAGHARBOR_LANG=zh-CN`）可本地化所有命令的 `--help`、人类可读文本输出、详细日志与 CLI 自身错误信息，`--json` 仍保留稳定的英文键。中文词典改为按需加载的独立 chunk，英文用户不再下载它。CI 在 Windows、Linux、macOS 上运行无界面的桌面 `--smoke-test`，并新增在 `xvfb` 下驱动真实 Tauri 应用的 Linux GUI 端到端任务；桌面包元数据（`package.json`、`package-lock.json`、`tauri.conf.json`）统一为 0.5.0。v0.4.x 引入了可切换的简体中文桌面界面、独立的[英文版](README.md)与中文版 README、项目徽章与页面按需加载。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> 状态：**v0.8.0 — 开发者生态（GitHub Issues、GitLab 与 Jira 集成、一键诊断包）。** v0.8.0 实现了产品路线图的第三阶段：`diag-issue` crate 与 `diag-harbor issue` 命令（脱敏问题单草稿、通过 GitHub/GitLab/Jira HTTP API 创建问题单且令牌仅来自环境变量、`--collect` 一键采集打包）、`diagharbor::issue` 门面以及 [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)。v0.7.0 实现了产品路线图的第二阶段：版本化的[格式规范](docs/SPECIFICATION.md)（可通过 `diag-harbor spec` 与 `diag-harbor schema` 查看）、DiagHarbor 采集包的 JSON Schema（`schemas/collection.schema.json`）、面向插件的 WebAssembly 客户端 SDK（`diag-plugin-sdk`）及参考插件（`diag-plugin-example`，示例 Acme WASM 胶囊格式）、`plugin-verify` 与 `--require-plugin-signature` 策略，以及稳定的开发者 API 门面 crate [`diagharbor`](docs/DEVELOPER_API.md)（打开、搜索、时间线、对比、合并、报告、采集）。v0.6.0 实现了产品路线图的第一阶段：`diag-harbor collect` 只读采集本地系统信息（主机/操作系统、硬件、进程、网络接口、DNS），可选日志尾部（`--log`、`--system-logs`），并写出 DiagHarbor 采集包（目录或 `.zip`），默认脱敏（`--no-redact` 可关闭）；新的 `diagharbor-collect` 适配器可将采集包重新导入统一 IR，桌面端适配器列表与徽章也已识别它。v0.5.3 将 macOS 的 CI 与 Release 任务迁移到 Intel `macos-15-intel` runner，并构建通用（`x86_64` + `arm64`）macOS 应用/dmg，避免 GitHub 托管 arm64 runner 容量不足导致 v0.5.0–v0.5.2 的 macOS 任务被取消；应用代码与 0.5.0 相同。v0.5.2 为 Linux 端到端测试解析 `/usr/bin/WebKitWebDriver`（tauri-driver 需要路径而非裸命令名）；应用代码与 0.5.0 相同。 v0.5.0 将简体中文语言包从桌面界面扩展到 Rust 后端与 CLI：桌面后端在展示边界本地化 API 错误、适配器显示名称、内置发现项的标题/描述、限制说明、备注、源检查细节与导入进度，而规范 IR、SQLite 数据与 JSON 键仍保持英文；前端在启动和每次切换语言时同步后端语言。`diag-harbor --lang zh-CN`（或 `DIAGHARBOR_LANG=zh-CN`）可本地化所有命令的 `--help`、人类可读文本输出、详细日志与 CLI 自身错误信息，`--json` 仍保留稳定的英文键。中文词典改为按需加载的独立 chunk，英文用户不再下载它。CI 在 Windows、Linux、macOS 上运行无界面的桌面 `--smoke-test`，并新增在 `xvfb` 下驱动真实 Tauri 应用的 Linux GUI 端到端任务；桌面包元数据（`package.json`、`package-lock.json`、`tauri.conf.json`）统一为 0.5.0。v0.4.x 引入了可切换的简体中文桌面界面、独立的[英文版](README.md)与中文版 README、项目徽章与页面按需加载。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -44,7 +44,8 @@ DiagHarbor 是一个通用、与格式无关、隐私优先的支持包（suppor
 | 合并与笔记本 | `diag-merge`：跨诊断包的合并 UTC 时间线、按主机标签、主机摘要与基于锚点的时间关联聚类（标记 `cross_host`）——CLI `merge` 与桌面合并页；`diag-notebook`：声明式、确定性的已保存查询（搜索、时间线、发现筛选——不含脚本），存储于本地 SQLite——CLI `notebook` 与桌面笔记本页 |
 | 桌面应用 | Tauri 2 + React 19 + TypeScript + Tailwind，共 12 个页面：仪表盘（内容哈希源变更检测与原地重新导入）、导入（可选归档口令）、资源管理器、时间线、对比、发现、嵌套归档、合并（分页预览）、笔记本、报告（模板与品牌）、证据（清单、密钥生成、签名、固定可信公钥与签名验证）、设置（语言选择、WASM 插件加载/移除、可选签名验证）——每个视图都调用真实的 Rust 后端；界面支持 English / 简体中文切换 |
 | 开放标准 | 版本化[格式规范](docs/SPECIFICATION.md)（规范 v1.0：IR、采集包、清单、报告、插件 ABI）、`schemas/` 下的 JSON Schema（bundle、event、finding、manifest、collection）、`diag-harbor spec` / `diag-harbor schema` 命令、插件 SDK [`diag-plugin-sdk`](crates/diag-plugin-sdk) 与参考插件 [`diag-plugin-example`](crates/diag-plugin-example)、稳定开发者 API 门面 [`diagharbor`](docs/DEVELOPER_API.md) |
-| CLI | `diag-harbor` 提供 `inspect`、`files`、`search`、`timeline`、`diff`、`manifest`、`verify`、`export`、`collect`、`spec`、`schema`、`plugin-verify`、`adapters`、`keygen`、`plugin-sign`、`merge`、`nested`、`notebook`（`add`/`list`/`run`/`delete`）；支持 `--json`；稳定的错误码与退出码 |
+| 问题单集成 | [`diag-issue`](crates/diag-issue) crate + `diag-harbor issue`：为 GitHub Issues、GitLab Issues 与 Jira 生成脱敏的 Markdown 问题单草稿（摘要、按严重度排序的发现、限制、来源说明）；`--create` 通过跟踪平台 HTTP API 创建（GitHub Bearer、GitLab `PRIVATE-TOKEN`、Jira Basic 认证），令牌仅从环境变量读取；`--collect OUT` 一键采集打包；`diagharbor::issue` 门面；见 [INTEGRATIONS.md](docs/INTEGRATIONS.md) |
+| CLI | `diag-harbor` 提供 `inspect`、`files`、`search`、`timeline`、`diff`、`manifest`、`verify`、`export`、`collect`、`issue`、`spec`、`schema`、`plugin-verify`、`adapters`、`keygen`、`plugin-sign`、`merge`、`nested`、`notebook`（`add`/`list`/`run`/`delete`）；支持 `--json`；稳定的错误码与退出码 |
 | 可扩展性 | `DiagnosticAdapter` trait、`AdapterRegistry::register`、参考适配器 [`crates/diag-adapter-example`](crates/diag-adapter-example)、通过 `diag-adapter-wasm` 实现的沙箱化 WebAssembly 插件（零宿主导入、内存/燃料/大小限制、硬 30 秒墙钟截止时间、分离式 Ed25519 插件签名与 `plugin-sign`/`plugin-verify` 校验、可选 `--require-plugin-signature`、宿主侧 IR 净化）、插件 SDK [`diag-plugin-sdk`](crates/diag-plugin-sdk) 与参考插件 [`diag-plugin-example`](crates/diag-plugin-example)，详见 [docs/ADAPTER_SDK.md](docs/ADAPTER_SDK.md) |
 
 ## 快速开始
@@ -215,7 +216,7 @@ DiagHarbor/
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── SECURITY.md
-├── docs/                          # 架构、数据模型、格式支持、适配器 SDK、格式规范、开发者 API、安全、路线图、测试
+├── docs/                          # 架构、数据模型、格式支持、适配器 SDK、格式规范、开发者 API、问题单集成、安全、路线图、测试
 ├── schemas/                       # JSON Schema（诊断包、事件、发现、清单）
 ├── crates/
 │   ├── diag-core/                 # IR 模型、错误、确定性分析规则
@@ -224,6 +225,11 @@ DiagHarbor/
 │   ├── diag-parser/               # 文本解码、时间戳、结构化文档、日志行
 │   ├── diag-adapters/             # 适配器 trait/注册表、导入管线、各适配器
 │   ├── diag-adapter-wasm/         # 沙箱化 WebAssembly 插件运行时（wasmi，ABI v1）
+│   ├── diag-plugin-sdk/           # WebAssembly 插件客户端 SDK（ABI v1）
+│   ├── diag-plugin-example/       # 参考 WebAssembly 插件（Acme WASM 胶囊）
+│   ├── diagharbor/                # 稳定开发者 API 门面 crate
+│   ├── diag-collect/              # 本地系统采集为 DiagHarbor 采集包
+│   ├── diag-issue/                # 问题跟踪平台集成（GitHub、GitLab、Jira）
 │   ├── diag-search/               # 流式内容搜索 + 路径搜索
 │   ├── diag-timeline/             # 时间线构建与上下文窗口
 │   ├── diag-diff/                 # 结构化与行级诊断包对比
@@ -269,7 +275,7 @@ npm run tauri build -- --bundles nsis
 输出：
 
 - 可执行文件：`apps\desktop\src-tauri\target\release\diagharbor-desktop.exe`
-- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.7.0_x64-setup.exe`
+- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.8.0_x64-setup.exe`
 
 安装包使用按用户安装模式（`currentUser`），标识符为 `dev.diagharbor.workbench`。
 
@@ -284,6 +290,7 @@ DiagHarbor 对自身不做的能力保持诚实。以下内容在当前代码库
 - **国际化 — 界面、后端错误/派生数据与 CLI 文本；报告模板与第三方内容仍为英文** — 桌面界面内置手工维护的简体中文词典（`apps/desktop/src/lib/locales/`，约 980 个键，作为按需加载的 `zh-CN` chunk 输出），侧边栏与设置页均可切换语言。桌面后端本地化 API 错误、适配器显示名称、内置发现项标题/描述、限制说明、备注、源检查细节与导入进度；CLI 通过 `--lang zh-CN` 或 `DIAGHARBOR_LANG` 本地化 `--help`、人类可读输出、日志与 CLI 自身错误。**未本地化**：HTML/Markdown 报告模板的固定标题与标签、原始日志/文件内容、导入的第三方诊断包自带的发现项、操作系统/软件包/服务名称、部分 Rust/OS/SQLite 底层错误细节，以及 clap 内置解析错误措辞（常见短语除外）。`--json` 输出保留英文键与枚举值。详见 [docs/LOCALIZATION.md](docs/LOCALIZATION.md)。
 - **前端产物体积** — 页面 chunk 与中文词典均按需加载，首屏与每个用户只加载所需内容：英文用户下载入口（`index` 约 48 kB、React 19 运行时约 223 kB、`tauri` 约 1.4 kB、CSS 约 30 kB；gzip 合计约 93 kB），且永远不会下载 `zh-CN-*.js`（约 68 kB 原始 / 约 26.6 kB gzip）；中文用户按需追加该 chunk。**全部**输出 chunk 合计约 596 kB 原始 / 约 186 kB gzip；代码拆分不会缩小安装包内所有 chunk 的总和（两种语言与 React 运行时都会随包发布），但会减少单个用户实际下载的字节数。v0.5.0 已清理未使用的词典键；进一步缩减需要移除语言包或替换 React 运行时。
 - **平台验证 — Windows 完整验证；Linux 与 macOS 在 CI 中完成无界面验证，Linux GUI E2E 在 CI 的 xvfb 下运行；未在物理 macOS/Linux 桌面硬件上验证** — 核心、CLI、桌面后端与桌面前端已在 **Windows 11 x64** 上构建与测试，包括 WebDriver E2E 脚本与无界面 `diagharbor-desktop --smoke-test`。GitHub Actions CI 在 runner 可用时于 Windows、Linux、macOS 上运行 Rust workspace 测试（fmt、clippy `-D warnings`、测试）、前端检查、桌面后端测试、应用打包与无界面 `--smoke-test`（Windows 与 Linux 在 v0.5.2 通过；v0.5.3 全部 CI 任务通过，包括 `macos-15-intel` 的 Rust 测试、桌面构建、`--smoke-test` 与 `x86_64` + `arm64` 通用包；此前 2026-12-29 GitHub 托管 arm64 macOS runner 因容量限制不可用），并包含 Linux GUI 端到端任务（`desktop-e2e-linux`）：构建 Tauri 应用，并在 `xvfb-run` 下通过 `tauri-driver`/`WebKitWebDriver` 驱动真实应用——该任务在 v0.5.2 通过（运行 52452795080）。Linux 与 macOS 的验证路径是这些 CI 任务，**不能替代**在物理 Linux/macOS 机器上运行安装包——当前环境没有 macOS 主机，也没有 Linux 桌面。`tauri-driver` 不支持 macOS（WKWebView 无 WebDriver），因此 macOS 仅由无界面冒烟测试与后端/前端测试覆盖。详见 [docs/TESTING.md](docs/TESTING.md#platform-verification)。
+- **问题单集成（部分）** — `diag-issue` / `diag-harbor issue` 可生成脱敏草稿并通过 GitHub、GitLab、Jira 的 REST API 创建问题单；令牌仅从环境变量读取，诊断包归档不会自动上传（需手动附加）。HTTP 层在测试中仅针对本地模拟服务器验证，未连接真实跟踪平台。Jira 使用 REST API v2 `/rest/api/2/issue` 端点与 Basic 认证（邮箱 + API 令牌）。
 - **WASM 插件隔离（部分）** — 运行时、CLI `--plugin` 与桌面设置页加载均已实现并测试。分离式 Ed25519 插件签名可验证（`plugin-sign`、`plugin-verify`、`--plugin-signature`/`--plugin-public-key`、桌面设置页字段），CLI 的 `--require-plugin-signature` 会拒绝未签名插件；但默认仍接受未签名插件，桌面端尚无强制签名开关，插件签名复用本地密钥文件信任模型，而非 PKI。ABI 为基于线性内存的 JSON，而非 WASI。
 - **签名清单（部分）** — 支持 Ed25519 分离签名与验证（CLI 与桌面证据页）；密钥为本地文件，不是 PKI 或透明日志；密钥默认不加密（可选口令保护）。未提供或未固定预期公钥时，有效签名仍保持 `not_verified`。
 - **加密归档（部分）** — 支持带口令读取 AES 加密 ZIP 条目与 AES-256 加密 7z（含嵌套归档）；ZipCrypto 被明确拒绝；RAR、加密 TAR 变体等不支持。
@@ -307,6 +314,7 @@ DiagHarbor 对自身不做的能力保持诚实。以下内容在当前代码库
 - [适配器 SDK](docs/ADAPTER_SDK.md)
 - [格式规范](docs/SPECIFICATION.md)
 - [开发者 API](docs/DEVELOPER_API.md)
+- [问题单集成](docs/INTEGRATIONS.md)
 - [安全](docs/SECURITY.md)
 - [本地化](docs/LOCALIZATION.md)
 - [测试](docs/TESTING.md)

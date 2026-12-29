@@ -38,7 +38,7 @@ comparable across languages.
 - Localized: `--help` for every command and argument, human-readable text
   output of all commands (`inspect`, `files`, `search`, `nested`, `timeline`,
   `diff`, `merge`, `manifest`, `verify`, `plugin-sign`, `keygen`, `export`,
-  `collect`, `notebook`, `adapters`, `spec`, `schema`, `plugin-verify`), log lines (`-v`), CLI-owned error messages, error
+  `collect`, `notebook`, `adapters`, `spec`, `schema`, `plugin-verify`, `issue`), log lines (`-v`), CLI-owned error messages, error
   envelopes (`error[CODE]: ...`), and bundle-derived values (findings,
   limitations, adapter names, notes) via the `diag-core` catalog.
 - `--json` output keeps stable English keys and enum values; only the

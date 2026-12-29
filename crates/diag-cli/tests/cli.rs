@@ -110,6 +110,16 @@ fn parse_json_stdout(out: &Output) -> serde_json::Value {
     })
 }
 
+fn parse_json_stderr(out: &Output) -> serde_json::Value {
+    let text = stderr(out);
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        panic!(
+            "stderr is not valid JSON: {e}\n--- stderr ---\n{text}\n--- stdout ---\n{}",
+            stdout(out)
+        )
+    })
+}
+
 #[test]
 fn version_help_and_adapters() {
     let out = run(&["--version"]);
@@ -1868,4 +1878,475 @@ fn assert_eq_code(out: &Output, expected: i32) {
         stdout(out),
         stderr(out)
     );
+}
+
+// ---------------------------------------------------------------------------
+// Issue tracker integrations (`issue`)
+// ---------------------------------------------------------------------------
+
+struct MockIssueServer {
+    base: String,
+    received: std::sync::mpsc::Receiver<(String, String, String)>,
+    handle: std::thread::JoinHandle<()>,
+}
+
+impl MockIssueServer {
+    fn start(status: u16, reason: &'static str, body: &'static str) -> Self {
+        use std::io::Read;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buffer = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let header_end = loop {
+                let n = stream.read(&mut chunk).unwrap();
+                assert!(n > 0, "connection closed before headers");
+                buffer.extend_from_slice(&chunk[..n]);
+                if let Some(pos) = buffer.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break pos + 4;
+                }
+            };
+            let head = String::from_utf8_lossy(&buffer[..header_end]).to_string();
+            let content_length = head
+                .lines()
+                .find_map(|line| {
+                    let (k, v) = line.split_once(':')?;
+                    if k.eq_ignore_ascii_case("content-length") {
+                        v.trim().parse::<usize>().ok()
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or(0);
+            while buffer.len() < header_end + content_length {
+                let n = stream.read(&mut chunk).unwrap();
+                assert!(n > 0, "connection closed before body");
+                buffer.extend_from_slice(&chunk[..n]);
+            }
+            let request_line = head.lines().next().unwrap_or_default().to_string();
+            let request_body =
+                String::from_utf8_lossy(&buffer[header_end..header_end + content_length])
+                    .to_string();
+            tx.send((request_line, head, request_body)).unwrap();
+            let response = format!(
+                "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(response.as_bytes()).unwrap();
+            stream.flush().unwrap();
+        });
+        Self {
+            base: format!("http://{addr}"),
+            received: rx,
+            handle,
+        }
+    }
+}
+
+#[test]
+fn issue_drafts_for_github_gitlab_and_jira() {
+    let dir = tempdir().unwrap();
+    let bundle = before_bundle(dir.path());
+    let bundle_arg = bundle.to_str().unwrap();
+
+    // GitHub draft: redacted by default, labels applied, payload mirrors the draft.
+    let out = run(&[
+        "issue", bundle_arg, "--target", "github", "--repo", "acme/app", "--label", "support",
+        "--label", "triage", "--json",
+    ]);
+    assert_eq_code(&out, 0);
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["created"], false);
+    assert_eq!(v["version"], "1.0");
+    assert_eq!(v["target"], "github");
+    assert_eq!(
+        v["endpoint"],
+        "https://api.github.com/repos/acme/app/issues"
+    );
+    assert_eq!(v["labels"], serde_json::json!(["support", "triage"]));
+    assert_eq!(v["redaction"]["applied"], true);
+    let title = v["title"].as_str().unwrap();
+    let body = v["body"].as_str().unwrap();
+    assert!(title.starts_with('['), "title: {title}");
+    assert!(!body.contains(SECRET), "body leaked password");
+    assert!(!body.contains(API_KEY), "body leaked API key");
+    assert!(!title.contains(SECRET));
+    assert!(body.contains("## Summary"));
+    assert!(body.contains("## Findings"));
+    assert!(body.contains("## Limitations"));
+    assert!(body.contains("default redaction pass was applied"));
+    assert!(v["summary"]["finding_count"].as_u64().unwrap() >= 1);
+    assert_eq!(
+        v["summary"]["findings_included"],
+        v["summary"]["finding_count"]
+    );
+    assert_eq!(v["payload"]["title"], v["title"]);
+    assert_eq!(v["payload"]["body"], v["body"]);
+    assert_eq!(v["payload"]["labels"], v["labels"]);
+    assert!(v.get("issue").is_none());
+
+    // --no-redact keeps the original text and records that redaction was disabled.
+    let out = run(&[
+        "issue",
+        bundle_arg,
+        "--repo",
+        "acme/app",
+        "--no-redact",
+        "--json",
+    ]);
+    assert_eq_code(&out, 0);
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["redaction"]["applied"], false);
+    assert_eq!(v["redaction"]["redactions"], 0);
+    assert!(v["body"]
+        .as_str()
+        .unwrap()
+        .contains("Redaction: **disabled**"));
+
+    // GitLab draft: project path is percent-encoded, labels are comma-joined.
+    let out = run(&[
+        "issue",
+        bundle_arg,
+        "--target",
+        "gitlab",
+        "--repo",
+        "group/sub/app",
+        "--api-base",
+        "https://gitlab.example",
+        "--label",
+        "support",
+        "--json",
+    ]);
+    assert_eq_code(&out, 0);
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["target"], "gitlab");
+    assert_eq!(
+        v["endpoint"],
+        "https://gitlab.example/api/v4/projects/group%2Fsub%2Fapp/issues"
+    );
+    assert_eq!(v["payload"]["labels"], "support");
+    assert_eq!(v["payload"]["description"], v["body"]);
+    assert_eq!(v["payload"]["title"], v["title"]);
+
+    // Jira draft: fields envelope with project, issue type and labels.
+    let out = run(&[
+        "issue",
+        bundle_arg,
+        "--target",
+        "jira",
+        "--project",
+        "OPS",
+        "--jira-base",
+        "https://acme.atlassian.net",
+        "--issue-type",
+        "Incident",
+        "--label",
+        "diagharbor",
+        "--title",
+        "Custom Jira title",
+        "--json",
+    ]);
+    assert_eq_code(&out, 0);
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["target"], "jira");
+    assert_eq!(v["endpoint"], "https://acme.atlassian.net/rest/api/2/issue");
+    assert_eq!(v["title"], "Custom Jira title");
+    assert_eq!(v["payload"]["fields"]["project"]["key"], "OPS");
+    assert_eq!(v["payload"]["fields"]["issuetype"]["name"], "Incident");
+    assert_eq!(v["payload"]["fields"]["summary"], "Custom Jira title");
+    assert_eq!(
+        v["payload"]["fields"]["labels"],
+        serde_json::json!(["diagharbor"])
+    );
+
+    // Text mode, draft-only hint and Chinese localization.
+    let out = run(&["issue", bundle_arg, "--repo", "acme/app"]);
+    assert_eq_code(&out, 0);
+    let text = stdout(&out);
+    assert!(text.contains("Issue draft for github"), "{text}");
+    assert!(text.contains("Endpoint: https://api.github.com/repos/acme/app/issues"));
+    assert!(text.contains("Redaction: applied"));
+    assert!(text.contains("## Summary"));
+    assert!(text.contains("Draft only"));
+    let out = run(&["--lang", "zh-CN", "issue", bundle_arg, "--repo", "acme/app"]);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("github 问题单草稿"));
+
+    // --out writes the draft JSON and refuses to overwrite without --force.
+    let out_path = dir.path().join("draft.json");
+    let out_arg = out_path.to_str().unwrap();
+    let out = run(&[
+        "issue", bundle_arg, "--repo", "acme/app", "--out", out_arg, "--json",
+    ]);
+    assert_eq_code(&out, 0);
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["out"], out_arg);
+    let written: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&out_path).unwrap()).unwrap();
+    assert_eq!(written["version"], "1.0");
+    assert_eq!(written["target"], "github");
+    assert_eq!(written["payload"]["title"], v["title"]);
+    let out = run(&["issue", bundle_arg, "--repo", "acme/app", "--out", out_arg]);
+    assert_eq_code(&out, 7);
+    let out = run(&[
+        "issue", bundle_arg, "--repo", "acme/app", "--out", out_arg, "--force",
+    ]);
+    assert_eq_code(&out, 0);
+}
+
+#[test]
+fn issue_rejects_invalid_invocations() {
+    let dir = tempdir().unwrap();
+    let bundle = before_bundle(dir.path());
+    let bundle_arg = bundle.to_str().unwrap();
+
+    // Missing bundle and --collect.
+    let out = run(&["issue", "--repo", "acme/app", "--json"]);
+    assert_eq_code(&out, 5);
+    assert_eq!(parse_json_stderr(&out)["error"]["code"], "E_PARSE");
+
+    // Missing repository for GitHub/GitLab.
+    let out = run(&["issue", bundle_arg, "--target", "github", "--json"]);
+    assert_eq_code(&out, 5);
+    let out = run(&["issue", bundle_arg, "--target", "gitlab", "--json"]);
+    assert_eq_code(&out, 5);
+
+    // Missing Jira project/base and whitespace in Jira labels.
+    let out = run(&[
+        "issue",
+        bundle_arg,
+        "--target",
+        "jira",
+        "--jira-base",
+        "https://acme.atlassian.net",
+        "--json",
+    ]);
+    assert_eq_code(&out, 5);
+    let out = run(&[
+        "issue",
+        bundle_arg,
+        "--target",
+        "jira",
+        "--project",
+        "OPS",
+        "--json",
+    ]);
+    assert_eq_code(&out, 5);
+    let out = run(&[
+        "issue",
+        bundle_arg,
+        "--target",
+        "jira",
+        "--project",
+        "OPS",
+        "--jira-base",
+        "https://acme.atlassian.net",
+        "--label",
+        "two words",
+        "--json",
+    ]);
+    assert_eq_code(&out, 5);
+
+    // --collect cannot be combined with a bundle path.
+    let out = run(&[
+        "issue",
+        bundle_arg,
+        "--collect",
+        dir.path().join("col").to_str().unwrap(),
+        "--repo",
+        "acme/app",
+        "--json",
+    ]);
+    assert_eq_code(&out, 5);
+
+    // --create without a token in the environment never sends anything.
+    let out = run_with_env(
+        &[
+            "issue",
+            bundle_arg,
+            "--repo",
+            "acme/app",
+            "--api-base",
+            "http://127.0.0.1:9",
+            "--create",
+            "--token-env",
+            "DIAGHARBOR_TEST_MISSING_TOKEN",
+            "--json",
+        ],
+        &[("DIAGHARBOR_TEST_MISSING_TOKEN", "   ")],
+    );
+    assert_eq_code(&out, 5);
+    let err = parse_json_stderr(&out);
+    assert_eq!(err["error"]["code"], "E_PARSE");
+    assert!(err["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("DIAGHARBOR_TEST_MISSING_TOKEN"));
+}
+
+#[test]
+fn issue_create_posts_payload_and_reports_created_issue() {
+    let dir = tempdir().unwrap();
+    let bundle = before_bundle(dir.path());
+    let bundle_arg = bundle.to_str().unwrap();
+    let server = MockIssueServer::start(
+        201,
+        "Created",
+        r#"{"id": 987, "number": 77, "html_url": "https://github.com/acme/app/issues/77"}"#,
+    );
+    let out = run_with_env(
+        &[
+            "issue",
+            bundle_arg,
+            "--target",
+            "github",
+            "--repo",
+            "acme/app",
+            "--api-base",
+            &server.base,
+            "--label",
+            "support",
+            "--create",
+            "--token-env",
+            "DIAGHARBOR_TEST_GH_TOKEN",
+            "--json",
+        ],
+        &[("DIAGHARBOR_TEST_GH_TOKEN", "gh-test-token")],
+    );
+    assert_eq_code(&out, 0);
+    let (request_line, headers, body) = server.received.recv().unwrap();
+    server.handle.join().unwrap();
+    assert_eq!(request_line, "POST /repos/acme/app/issues HTTP/1.1");
+    assert!(
+        headers
+            .lines()
+            .any(|l| l.eq_ignore_ascii_case("authorization: Bearer gh-test-token")),
+        "headers: {headers}"
+    );
+    let sent: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(sent["labels"], serde_json::json!(["support"]));
+
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["created"], true);
+    assert_eq!(v["issue"]["target"], "github");
+    assert_eq!(v["issue"]["key"], "#77");
+    assert_eq!(v["issue"]["id"], "987");
+    assert_eq!(v["issue"]["http_status"], 201);
+    assert_eq!(v["issue"]["url"], "https://github.com/acme/app/issues/77");
+    assert_eq!(sent["title"], v["title"]);
+    assert_eq!(sent["body"], v["body"]);
+
+    // Text mode reports the created issue key and URL.
+    let server = MockIssueServer::start(
+        201,
+        "Created",
+        r#"{"id": 1, "number": 78, "html_url": "https://github.com/acme/app/issues/78"}"#,
+    );
+    let out = run_with_env(
+        &[
+            "issue",
+            bundle_arg,
+            "--repo",
+            "acme/app",
+            "--api-base",
+            &server.base,
+            "--create",
+        ],
+        &[("GITHUB_TOKEN", "default-env-token")],
+    );
+    assert_eq_code(&out, 0);
+    let (_, headers, _) = server.received.recv().unwrap();
+    server.handle.join().unwrap();
+    assert!(headers
+        .lines()
+        .any(|l| l.eq_ignore_ascii_case("authorization: Bearer default-env-token")));
+    assert!(
+        stdout(&out).contains("Created github issue #78: https://github.com/acme/app/issues/78")
+    );
+
+    // Tracker error responses map to stable exit codes and error codes.
+    let server = MockIssueServer::start(401, "Unauthorized", r#"{"message":"Bad credentials"}"#);
+    let out = run_with_env(
+        &[
+            "issue",
+            bundle_arg,
+            "--repo",
+            "acme/app",
+            "--api-base",
+            &server.base,
+            "--create",
+            "--json",
+        ],
+        &[("GITHUB_TOKEN", "bad-token")],
+    );
+    let _ = server.received.recv();
+    server.handle.join().unwrap();
+    assert_eq_code(&out, 10);
+    let err = parse_json_stderr(&out);
+    assert_eq!(err["error"]["code"], "E_OTHER");
+    assert!(err["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("Bad credentials"));
+}
+
+#[test]
+fn issue_collect_one_click_collects_then_drafts() {
+    let dir = tempdir().unwrap();
+    let log = dir.path().join("app.log");
+    fs::write(
+        &log,
+        format!(
+            "2025-01-01T10:00:00Z ERROR database connection refused\n2025-01-01T10:00:01Z ERROR login failed password={SECRET}\n"
+        ),
+    )
+    .unwrap();
+    let out_dir = dir.path().join("issue-collection");
+    let out_dir_arg = out_dir.to_str().unwrap();
+    let out = run(&[
+        "issue",
+        "--collect",
+        out_dir_arg,
+        "--log",
+        log.to_str().unwrap(),
+        "--repo",
+        "acme/app",
+        "--json",
+    ]);
+    assert_eq_code(&out, 0);
+    assert!(out_dir.join("collection.json").is_file());
+    assert!(!fs::read_to_string(out_dir.join("logs/app.log"))
+        .unwrap()
+        .contains(SECRET));
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["created"], false);
+    assert_eq!(v["summary"]["adapter_id"], "diagharbor-collect");
+    assert_eq!(v["redaction"]["applied"], true);
+    assert!(!v["body"].as_str().unwrap().contains(SECRET));
+
+    // Existing collection output is protected unless --force is given.
+    let out = run(&[
+        "issue",
+        "--collect",
+        out_dir_arg,
+        "--repo",
+        "acme/app",
+        "--json",
+    ]);
+    assert_eq_code(&out, 7);
+    let out = run(&[
+        "issue",
+        "--collect",
+        out_dir_arg,
+        "--repo",
+        "acme/app",
+        "--force",
+        "--json",
+    ]);
+    assert_eq_code(&out, 0);
 }

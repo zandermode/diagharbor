@@ -688,6 +688,75 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         "match" => "匹配",
         "mismatch" => "不匹配",
         "error[{code}]: {message}" => "错误[{code}]：{message}",
+
+        // ------------------------------------------------------------------
+        // Stage 3 (v0.8.0): issue tracker integrations
+        // ------------------------------------------------------------------
+        "Draft or create a GitHub, GitLab or Jira issue from a diagnostic bundle" => {
+            "根据诊断包起草或创建 GitHub、GitLab 或 Jira 问题单"
+        }
+        "Bundle path. Omit when using --collect to collect the local system first" => {
+            "诊断包路径。使用 --collect 先采集本地系统时可省略"
+        }
+        "Issue tracker: github, gitlab or jira" => "问题跟踪平台：github、gitlab 或 jira",
+        "GitHub repository (owner/repo) or GitLab project path / numeric id" => {
+            "GitHub 仓库（owner/repo）或 GitLab 项目路径 / 数字 ID"
+        }
+        "Jira project key (required for --target jira)" => "Jira 项目键（--target jira 时必填）",
+        "Jira base URL, e.g. https://acme.atlassian.net. Defaults to $JIRA_BASE_URL" => {
+            "Jira 基础 URL，例如 https://acme.atlassian.net。默认读取 $JIRA_BASE_URL"
+        }
+        "Override the tracker API base URL (GitHub Enterprise, self-hosted GitLab, Jira)" => {
+            "覆盖跟踪平台的 API 基础 URL（GitHub Enterprise、自建 GitLab、Jira）"
+        }
+        "Issue title override" => "覆盖问题单标题",
+        "Label to apply (repeatable)" => "要添加的标签（可重复指定）",
+        "Jira issue type name (default Bug)" => "Jira 问题类型名称（默认 Bug）",
+        "Extra note appended to the issue body (for example where the bundle is attached)" => {
+            "附加到问题单正文末尾的补充说明（例如诊断包附件的存放位置）"
+        }
+        "Disable the default redaction pass over the issue title and body" => {
+            "禁用对问题单标题和正文的默认脱敏处理"
+        }
+        "Maximum number of findings included in the issue body" => {
+            "问题单正文中包含的最大发现数量"
+        }
+        "Create the issue through the tracker API. Without this flag only the draft is printed" => {
+            "通过跟踪平台 API 创建问题单。不加此参数时仅打印草稿"
+        }
+        "Environment variable holding the API token (defaults: GITHUB_TOKEN/GH_TOKEN, GITLAB_TOKEN, JIRA_TOKEN)" => {
+            "保存 API 令牌的环境变量名（默认：GITHUB_TOKEN/GH_TOKEN、GITLAB_TOKEN、JIRA_TOKEN）"
+        }
+        "Collect the local system into a DiagHarbor Collection at this path first, then draft from it" => {
+            "先采集本地系统到该路径的 DiagHarbor 采集包，再据此起草问题单"
+        }
+        "Log file to include with --collect (repeatable)" => {
+            "随 --collect 一起包含的日志文件（可重复指定）"
+        }
+        "Also include well-known system logs with --collect" => "随 --collect 同时包含常见系统日志",
+        "Maximum bytes kept per log file with --collect (tail)" => {
+            "随 --collect 时每个日志文件保留的最大字节数（取末尾）"
+        }
+        "Allow replacing an existing --collect output or --out file" => {
+            "允许替换已有的 --collect 输出或 --out 文件"
+        }
+        "Write the issue draft JSON to this file" => "将问题单草稿 JSON 写入该文件",
+        "issue requires a bundle path or --collect OUT" => "issue 命令需要诊断包路径或 --collect OUT",
+        "--collect cannot be combined with a bundle path" => "--collect 不能与诊断包路径同时使用",
+        "Creating {target} issue at {endpoint}" => "正在 {endpoint} 创建 {target} 问题单",
+        "Issue draft for {target}" => "{target} 问题单草稿",
+        "Endpoint: {endpoint}" => "接口：{endpoint}",
+        "Title: {title}" => "标题：{title}",
+        "Labels: {labels}" => "标签：{labels}",
+        "Redaction: applied ({n} replacement(s))" => "脱敏：已应用（{n} 处替换）",
+        "Redaction: disabled" => "脱敏：已禁用",
+        "Saved: {path}" => "已保存：{path}",
+        "Created {target} issue {key}: {url}" => "已创建 {target} 问题单 {key}：{url}",
+        "Created {target} issue {key}" => "已创建 {target} 问题单 {key}",
+        "Draft only — pass --create to submit it to the tracker" => {
+            "仅为草稿——传入 --create 可提交到跟踪平台"
+        }
+        "unable to write {path}: {e}" => "无法写入 {path}：{e}",
         _ => return None,
     })
 }

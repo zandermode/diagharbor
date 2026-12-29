@@ -16,6 +16,7 @@ members = [
     "crates/diag-redact",
     "crates/diag-report",
     "crates/diag-store",
+    "crates/diag-issue",
     "crates/diag-cli",
     "crates/diag-tests",
     "crates/diag-adapter-example",
@@ -27,7 +28,7 @@ members = [
 exclude = ["apps/desktop/src-tauri/target"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.93"
 license = "Apache-2.0"
@@ -39,6 +40,7 @@ description = "Universal support bundle workbench: import, browse, search, analy
 [workspace.dependencies]
 aes-gcm = "0.10"
 argon2 = "0.5"
+base64 = "0.22"
 chrono = { version = "0.4.39", features = ["serde"] }
 clap = { version = "4.5", features = ["derive"] }
 ed25519-dalek = { version = "2.1", features = ["rand_core"] }
@@ -59,6 +61,7 @@ tar = "0.4"
 tempfile = "3.14"
 thiserror = "2.0"
 toml = "0.8"
+ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
 uuid = { version = "1.11", features = ["v4", "serde"] }
 xz2 = "0.1"
 zip = { version = "2.2", default-features = false, features = ["deflate", "bzip2", "zstd", "time", "aes-crypto"] }
@@ -78,6 +81,7 @@ diag-notebook = { path = "crates/diag-notebook" }
 diag-redact = { path = "crates/diag-redact" }
 diag-report = { path = "crates/diag-report" }
 diag-store = { path = "crates/diag-store" }
+diag-issue = { path = "crates/diag-issue" }
 diag-adapter-wasm = { path = "crates/diag-adapter-wasm" }
 diag-plugin-sdk = { path = "crates/diag-plugin-sdk" }
 

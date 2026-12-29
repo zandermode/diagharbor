@@ -2,6 +2,28 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] — 2026-12-29
+
+Developer ecosystem — the third stage of the product roadmap: GitHub Issues, GitLab and Jira integrations, plus one-click diagnostic bundles from third-party applications.
+
+### Added
+
+- **Issue tracker crate `diag-issue`** (`ISSUE_DRAFT_VERSION = "1.0"`) — `render_issue_draft` turns a `DiagnosticBundle` into a redacted Markdown issue draft (summary table with trust states, severity-ordered findings with rule/category/evidence/recommendation, limitations, provenance footer) with tracker-specific endpoint and JSON payload for GitHub Issues, GitLab Issues and Jira; `create_issue` POSTs the payload through the tracker HTTP API (GitHub Bearer + `X-GitHub-Api-Version`, GitLab `PRIVATE-TOKEN` with percent-encoded project path, Jira Basic auth) with 15 s connect / 60 s total timeouts and stable error mapping (401/403 → `E_OTHER`, 404 → `E_NOT_FOUND`, 400/422 → `E_PARSE`); credentials come from environment variables only (`GITHUB_TOKEN`/`GH_TOKEN`, `GITLAB_TOKEN`, `JIRA_TOKEN` + `JIRA_EMAIL`, optional custom variable, `JIRA_BASE_URL`).
+- **`diag-harbor issue [BUNDLE]`** — drafts or creates an issue for GitHub, GitLab or Jira: `--target`, `--repo`, `--project`, `--jira-base`, `--api-base`, `--title`, `--label` (repeatable), `--issue-type`, `--note`, `--no-redact`, `--max-findings`, `--create`, `--token-env`, `--out FILE` (draft JSON, overwrite-protected), `--force`, `--json`. Default redaction is applied to the title and body; tokens are never accepted on argv. Help and human-readable output are localized (English / 简体中文).
+- **One-click diagnostic bundles** — `issue --collect OUT` collects the local system into a DiagHarbor Collection (directory or `.zip`) with the same `--log` / `--system-logs` / `--max-log-bytes` / `--no-redact` / `--force` controls as `collect`, then opens that collection through the `diagharbor-collect` adapter and drafts from it.
+- **Developer facade `diagharbor::issue`** — re-exports the `diag-issue` types and adds `draft_from_path`, `submit` and `collect_and_submit` (one-click collect + draft + optional create) for third-party Rust applications.
+- **Documentation** — `docs/INTEGRATIONS.md` (targets, options, draft content, credentials, payloads, error mapping, one-click flow, testing); DEVELOPER_API, ARCHITECTURE, LOCALIZATION and ROADMAP (stage 3 → Done, Phase 8) updated; README (English and Chinese) updated.
+- **Tests** — `diag-issue` 6 unit tests + 6 integration tests against a local `TcpListener` mock tracker (request line, auth headers, payloads, response parsing, HTTP error mapping, credential validation); CLI integration tests for GitHub/GitLab/Jira drafts, `--create` with mock server, `--out`, `--collect` and invalid invocations; facade test for `issue::submit` / `collect_and_submit`.
+
+### Fixed
+
+- **CLI stack overflow on Windows debug builds** — the full clap command tree overflowed the 1 MiB default main-thread stack once every subcommand was registered; `diag-harbor` now parses and runs on a worker thread with a 32 MiB stack.
+- **`IssueTarget` JSON names** — serialized as `github`, `gitlab` and `jira` (explicit serde renames instead of `snake_case`, which produced `git_hub`).
+
+### Changed
+
+- **Version metadata** bumped to **0.8.0** (`Cargo.toml`, desktop `Cargo.toml`, `tauri.conf.json`, `package.json`, `package-lock.json`, both `Cargo.lock` files, `docs/FORMAT_SUPPORT.md`).
+
 ## [0.7.0] — 2026-12-29
 
 Open standard — the second stage of the product roadmap: versioned format specification, plugin SDK and stable developer API.
@@ -289,7 +311,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/zandermode/diagharbor/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/zandermode/diagharbor/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/zandermode/diagharbor/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/zandermode/diagharbor/compare/v0.5.2...v0.5.3

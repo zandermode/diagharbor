@@ -335,6 +335,68 @@ enum Commands {
         #[arg(long)]
         force: bool,
     },
+    /// Draft or create a GitHub, GitLab or Jira issue from a diagnostic bundle.
+    Issue {
+        /// Bundle path. Omit when using --collect to collect the local system first.
+        bundle: Option<PathBuf>,
+        /// Issue tracker: github, gitlab or jira.
+        #[arg(long, value_enum, default_value_t = IssueTargetArg::GitHub)]
+        target: IssueTargetArg,
+        /// GitHub repository (owner/repo) or GitLab project path / numeric id.
+        #[arg(long)]
+        repo: Option<String>,
+        /// Jira project key (required for --target jira).
+        #[arg(long)]
+        project: Option<String>,
+        /// Jira base URL, e.g. https://acme.atlassian.net. Defaults to $JIRA_BASE_URL.
+        #[arg(long)]
+        jira_base: Option<String>,
+        /// Override the tracker API base URL (GitHub Enterprise, self-hosted GitLab, Jira).
+        #[arg(long)]
+        api_base: Option<String>,
+        /// Issue title override.
+        #[arg(long)]
+        title: Option<String>,
+        /// Label to apply (repeatable).
+        #[arg(long = "label", value_name = "LABEL")]
+        labels: Vec<String>,
+        /// Jira issue type name (default Bug).
+        #[arg(long)]
+        issue_type: Option<String>,
+        /// Extra note appended to the issue body (for example where the bundle is attached).
+        #[arg(long)]
+        note: Option<String>,
+        /// Disable the default redaction pass over the issue title and body.
+        #[arg(long)]
+        no_redact: bool,
+        /// Maximum number of findings included in the issue body.
+        #[arg(long, default_value_t = diag_issue::DEFAULT_MAX_FINDINGS)]
+        max_findings: usize,
+        /// Create the issue through the tracker API. Without this flag only the draft is printed.
+        #[arg(long)]
+        create: bool,
+        /// Environment variable holding the API token (defaults: GITHUB_TOKEN/GH_TOKEN, GITLAB_TOKEN, JIRA_TOKEN).
+        #[arg(long, value_name = "VAR")]
+        token_env: Option<String>,
+        /// Collect the local system into a DiagHarbor Collection at this path first, then draft from it.
+        #[arg(long, value_name = "OUT")]
+        collect: Option<PathBuf>,
+        /// Log file to include with --collect (repeatable).
+        #[arg(long = "log", value_name = "FILE")]
+        logs: Vec<PathBuf>,
+        /// Also include well-known system logs with --collect.
+        #[arg(long)]
+        system_logs: bool,
+        /// Maximum bytes kept per log file with --collect (tail).
+        #[arg(long, default_value_t = diag_collect::DEFAULT_MAX_LOG_BYTES)]
+        max_log_bytes: u64,
+        /// Allow replacing an existing --collect output or --out file.
+        #[arg(long)]
+        force: bool,
+        /// Write the issue draft JSON to this file.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
     /// Save and run local analysis notebooks (saved deterministic queries).
     Notebook {
         #[command(subcommand)]
@@ -443,6 +505,26 @@ enum ExportFormat {
     Html,
     Markdown,
     Json,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum IssueTargetArg {
+    #[value(name = "github")]
+    GitHub,
+    #[value(name = "gitlab")]
+    GitLab,
+    #[value(name = "jira")]
+    Jira,
+}
+
+impl From<IssueTargetArg> for diag_issue::IssueTarget {
+    fn from(value: IssueTargetArg) -> Self {
+        match value {
+            IssueTargetArg::GitHub => Self::GitHub,
+            IssueTargetArg::GitLab => Self::GitLab,
+            IssueTargetArg::Jira => Self::Jira,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -2634,6 +2716,227 @@ fn cmd_collect(
     Ok(0)
 }
 
+struct IssueCliArgs<'a> {
+    bundle: Option<&'a Path>,
+    target: IssueTargetArg,
+    repo: Option<&'a str>,
+    project: Option<&'a str>,
+    jira_base: Option<&'a str>,
+    api_base: Option<&'a str>,
+    title: Option<&'a str>,
+    labels: &'a [String],
+    issue_type: Option<&'a str>,
+    note: Option<&'a str>,
+    no_redact: bool,
+    max_findings: usize,
+    create: bool,
+    token_env: Option<&'a str>,
+    collect: Option<&'a Path>,
+    logs: &'a [PathBuf],
+    system_logs: bool,
+    max_log_bytes: u64,
+    force: bool,
+    out: Option<&'a Path>,
+}
+
+fn cmd_issue(
+    args: IssueCliArgs<'_>,
+    json: bool,
+    verbose: u8,
+    registry: &AdapterRegistry,
+) -> DiagResult<i32> {
+    let target: diag_issue::IssueTarget = args.target.into();
+    let bundle_path: PathBuf = match (args.bundle, args.collect) {
+        (Some(_), Some(_)) => {
+            return Err(DiagError::Parse(t(
+                "--collect cannot be combined with a bundle path",
+            )));
+        }
+        (None, None) => {
+            return Err(DiagError::Parse(t(
+                "issue requires a bundle path or --collect OUT",
+            )));
+        }
+        (Some(bundle), None) => bundle.to_path_buf(),
+        (None, Some(output)) => {
+            if args.max_log_bytes == 0 {
+                return Err(DiagError::Parse(t(
+                    "--max-log-bytes must be greater than 0",
+                )));
+            }
+            if output.exists() && !args.force {
+                return Err(DiagError::Export(tf(
+                    "refusing to overwrite existing output {path} (pass --force to replace it)",
+                    &[("path", &output.display().to_string())],
+                )));
+            }
+            let options = diag_collect::CollectionOptions {
+                redact: !args.no_redact,
+                max_log_bytes: args.max_log_bytes,
+                logs: args.logs.to_vec(),
+                include_system_logs: args.system_logs,
+            };
+            log(verbose, 1, &t("Collecting local system information"));
+            let collection = diag_collect::collect_system(&options)?;
+            diag_collect::write_collection(&collection, output, args.force)?;
+            let redaction = if collection.manifest.redaction.applied {
+                t("on")
+            } else {
+                t("OFF")
+            };
+            log(
+                verbose,
+                1,
+                &tf(
+                    "Collected {files} file(s) into {path} (redaction {redaction})",
+                    &[
+                        ("files", &collection.files.len().to_string()),
+                        ("path", &output.display().to_string()),
+                        ("redaction", &redaction),
+                    ],
+                ),
+            );
+            output.to_path_buf()
+        }
+    };
+
+    let bundle = import_with_logging(&bundle_path, verbose, registry)?;
+    let env_lookup = |name: &str| std::env::var(name).ok();
+    let options = diag_issue::IssueOptions {
+        target,
+        repository: args.repo.map(str::to_string),
+        project: args.project.map(str::to_string),
+        jira_base_url: if target == diag_issue::IssueTarget::Jira {
+            diag_issue::resolve_jira_base_url(args.jira_base, &env_lookup)
+        } else {
+            args.jira_base.map(str::to_string)
+        },
+        api_base: args.api_base.map(str::to_string),
+        title: args.title.map(str::to_string),
+        labels: args.labels.to_vec(),
+        issue_type: args.issue_type.map(str::to_string),
+        redact: !args.no_redact,
+        max_findings: args.max_findings,
+        note: args.note.map(str::to_string),
+    };
+    let draft = diag_issue::render_issue_draft(&bundle, &options)?;
+
+    let created = if args.create {
+        let credentials = diag_issue::credentials_from_env(target, args.token_env)?;
+        log(
+            verbose,
+            1,
+            &tf(
+                "Creating {target} issue at {endpoint}",
+                &[("target", target.as_str()), ("endpoint", &draft.endpoint)],
+            ),
+        );
+        Some(diag_issue::create_issue(&draft, &credentials)?)
+    } else {
+        None
+    };
+
+    if let Some(out) = args.out {
+        if out.exists() && !args.force {
+            return Err(DiagError::Export(tf(
+                "refusing to overwrite existing file {path} (pass --force to replace it)",
+                &[("path", &out.display().to_string())],
+            )));
+        }
+        let json_text = serde_json::to_string_pretty(&draft).map_err(|e| {
+            DiagError::Other(tf(
+                "failed to serialize JSON output: {e}",
+                &[("e", &e.to_string())],
+            ))
+        })?;
+        std::fs::write(out, json_text).map_err(|e| {
+            DiagError::Io(tf(
+                "unable to write {path}: {e}",
+                &[("path", &out.display().to_string()), ("e", &e.to_string())],
+            ))
+        })?;
+    }
+
+    if json {
+        let mut value = serde_json::to_value(&draft).map_err(|e| {
+            DiagError::Other(tf(
+                "failed to serialize JSON output: {e}",
+                &[("e", &e.to_string())],
+            ))
+        })?;
+        if let Some(map) = value.as_object_mut() {
+            map.insert("ok".to_string(), serde_json::json!(true));
+            map.insert("created".to_string(), serde_json::json!(created.is_some()));
+            if let Some(issue) = &created {
+                map.insert(
+                    "issue".to_string(),
+                    serde_json::to_value(issue).map_err(|e| {
+                        DiagError::Other(tf(
+                            "failed to serialize JSON output: {e}",
+                            &[("e", &e.to_string())],
+                        ))
+                    })?,
+                );
+            }
+            if let Some(out) = args.out {
+                map.insert(
+                    "out".to_string(),
+                    serde_json::json!(out.display().to_string()),
+                );
+            }
+        }
+        print_json(&value)?;
+        return Ok(0);
+    }
+
+    let mut lines: Vec<String> = Vec::new();
+    lines.push(tf(
+        "Issue draft for {target}",
+        &[("target", target.as_str())],
+    ));
+    lines.push(tf("Endpoint: {endpoint}", &[("endpoint", &draft.endpoint)]));
+    lines.push(tf("Title: {title}", &[("title", &draft.title)]));
+    if !draft.labels.is_empty() {
+        lines.push(tf(
+            "Labels: {labels}",
+            &[("labels", &draft.labels.join(", "))],
+        ));
+    }
+    if draft.redaction.applied {
+        lines.push(tf(
+            "Redaction: applied ({n} replacement(s))",
+            &[("n", &draft.redaction.redactions.to_string())],
+        ));
+    } else {
+        lines.push(t("Redaction: disabled"));
+    }
+    if let Some(out) = args.out {
+        lines.push(tf("Saved: {path}", &[("path", &out.display().to_string())]));
+    }
+    lines.push(String::new());
+    lines.push(draft.body.clone());
+    lines.push(String::new());
+    match &created {
+        Some(issue) => match &issue.url {
+            Some(url) => lines.push(tf(
+                "Created {target} issue {key}: {url}",
+                &[
+                    ("target", target.as_str()),
+                    ("key", &issue.key),
+                    ("url", url),
+                ],
+            )),
+            None => lines.push(tf(
+                "Created {target} issue {key}",
+                &[("target", target.as_str()), ("key", &issue.key)],
+            )),
+        },
+        None => lines.push(t("Draft only — pass --create to submit it to the tracker")),
+    }
+    print_text(&lines.join("\n"))?;
+    Ok(0)
+}
+
 fn cmd_spec(json: bool) -> DiagResult<i32> {
     let schemas: Vec<&str> = diag_schema::SchemaKind::all()
         .iter()
@@ -3154,6 +3457,54 @@ fn run(cli: Cli) -> DiagResult<i32> {
             json,
             verbose,
         ),
+        Commands::Issue {
+            bundle,
+            target,
+            repo,
+            project,
+            jira_base,
+            api_base,
+            title,
+            labels,
+            issue_type,
+            note,
+            no_redact,
+            max_findings,
+            create,
+            token_env,
+            collect,
+            logs,
+            system_logs,
+            max_log_bytes,
+            force,
+            out,
+        } => cmd_issue(
+            IssueCliArgs {
+                bundle: bundle.as_deref(),
+                target,
+                repo: repo.as_deref(),
+                project: project.as_deref(),
+                jira_base: jira_base.as_deref(),
+                api_base: api_base.as_deref(),
+                title: title.as_deref(),
+                labels: &labels,
+                issue_type: issue_type.as_deref(),
+                note: note.as_deref(),
+                no_redact,
+                max_findings,
+                create,
+                token_env: token_env.as_deref(),
+                collect: collect.as_deref(),
+                logs: &logs,
+                system_logs,
+                max_log_bytes,
+                force,
+                out: out.as_deref(),
+            },
+            json,
+            verbose,
+            &registry,
+        ),
         Commands::Notebook { command } => cmd_notebook(command, json, verbose, &registry),
         Commands::Spec => cmd_spec(json),
         Commands::Schema { name } => cmd_schema(name.as_deref(), json),
@@ -3167,6 +3518,28 @@ fn run(cli: Cli) -> DiagResult<i32> {
 }
 
 fn main() {
+    // Windows main-thread stacks are 1 MiB by default, and the clap-derived
+    // command tree covering every subcommand needs more than that in debug
+    // builds. Run the CLI on a worker thread with an explicit stack so argument
+    // parsing never overflows regardless of the platform's default stack size.
+    let worker = std::thread::Builder::new()
+        .name("diag-harbor".to_string())
+        .stack_size(32 * 1024 * 1024)
+        .spawn(cli_main);
+    match worker {
+        Ok(handle) => {
+            if handle.join().is_err() {
+                std::process::exit(101);
+            }
+        }
+        Err(err) => {
+            eprintln!("[diag-harbor] unable to start worker thread: {err}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn cli_main() {
     // Internal helper mode for hard wall-clock WASM plugin timeouts: the CLI
     // re-executes itself with this argument and kills the child on timeout.
     if std::env::args().nth(1).as_deref() == Some(diag_adapter_wasm::RUNNER_ARG) {
