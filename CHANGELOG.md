@@ -2,6 +2,15 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.2] — 2026-12-29
+
+Linux GUI E2E fix.
+
+### Fixed
+
+- **Linux E2E native driver path** — `apps/desktop/e2e/desktop-e2e.mjs` now passes the absolute `/usr/bin/WebKitWebDriver` path to `tauri-driver` on Linux when it exists. The v0.5.1 CI run showed `tauri-driver` exiting with `can not find the supplied binary path WebKitWebDriver. This is currently required.` because `--native-driver` expects a path, not a bare command name (Windows already passed the full `msedgedriver.exe` path). The `MSEDGEDRIVER` override still takes precedence.
+- **Version metadata** bumped to **0.5.2** (`Cargo.toml`, desktop `Cargo.toml`, `tauri.conf.json`, `package.json`, `package-lock.json`, `docs/FORMAT_SUPPORT.md`). No application code changed since 0.5.0.
+
 ## [0.5.1] — 2026-12-29
 
 CI resilience patch.
@@ -234,7 +243,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/zandermode/diagharbor/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/zandermode/diagharbor/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/zandermode/diagharbor/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/zandermode/diagharbor/compare/v0.4.1...v0.4.2

@@ -36,8 +36,14 @@ const appPath = path.resolve(
       isWindows ? "diagharbor-desktop.exe" : "diagharbor-desktop",
     ),
 );
+const defaultLinuxDriver = "/usr/bin/WebKitWebDriver";
 const edgeDriver =
-  process.env.MSEDGEDRIVER ?? (isWindows ? "msedgedriver" : "WebKitWebDriver");
+  process.env.MSEDGEDRIVER ??
+  (isWindows
+    ? "msedgedriver"
+    : existsSync(defaultLinuxDriver)
+      ? defaultLinuxDriver
+      : "WebKitWebDriver");
 const tauriDriver = process.env.TAURI_DRIVER ?? "tauri-driver";
 const port = Number(process.env.DIAGHARBOR_E2E_PORT ?? 4455);
 const nativePort = port + 1000;
