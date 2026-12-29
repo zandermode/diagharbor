@@ -18,6 +18,7 @@ clap.workspace = true
 diag-adapter-wasm.workspace = true
 diag-adapters.workspace = true
 diag-archive.workspace = true
+diag-collect.workspace = true
 diag-core.workspace = true
 diag-diff.workspace = true
 diag-evidence.workspace = true

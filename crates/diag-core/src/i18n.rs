@@ -244,6 +244,9 @@ const PATTERN_TEMPLATES: &[&str] = &[
     "detected Troubleshoot layout: {markers}",
     "detected supportconfig layout: {markers}",
     "producer-reported redaction_status: {status}",
+    "producer-reported redaction categories: {categories}",
+    "collector '{id}' status {detail}",
+    "manifest host.boot_time is not RFC 3339: {v}",
     "capsule note: {note}",
     "recorded working directory: {cwd}",
     "unable to hash source: {error}",
@@ -731,6 +734,7 @@ pub fn localize_finding(lang: Lang, finding: &DiagnosticFinding) -> DiagnosticFi
 pub fn localize_adapter_name(lang: Lang, name: &str) -> String {
     match (lang, name) {
         (Lang::ZhCn, "Generic Archive") => "通用归档".to_string(),
+        (Lang::ZhCn, "DiagHarbor Collection") => "DiagHarbor 采集包".to_string(),
         _ => name.to_string(),
     }
 }

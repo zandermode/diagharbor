@@ -2,6 +2,17 @@
 
 This roadmap tracks independently verifiable work packages. Status legend: **Done** (implemented and covered by tests), **Partial** (implemented with documented gaps), **Planned** (not implemented).
 
+## Product roadmap stages
+
+The four product stages from the original plan map onto this roadmap as follows:
+
+| Stage | Scope | Status |
+| --- | --- | --- |
+| 1. Diagnostic tool | Cross-platform CLI, system collection, log redaction, diagnostic bundle export | **Done** — `diag-harbor` CLI (inspect, search, timeline, diff, verify, export, …), system collection `diag-collect` + `diag-harbor collect` (v0.6.0), `diag-redact` default redaction, offline HTML/Markdown/JSON reports |
+| 2. Open standard | Diagnostic bundle format specification, plugin SDK, developer API | **Partial** — Unified IR JSON Schema, FORMAT_SUPPORT / ADAPTER_SDK / DATA_MODEL documents, sandboxed WASM plugin runtime (ABI v1) and `AdapterRegistry::register` exist; a formally versioned public specification and a stable developer API are planned |
+| 3. Developer ecosystem | GitHub Issues, GitLab, Jira integrations; one-click diagnostic bundles from third-party apps | **Planned** |
+| 4. Team infrastructure | Self-hosted diagnostic center, team permissions, bundle management and fault analysis | **Planned** |
+
 ## Phase 0 — Foundation & architecture · Done
 
 - [x] Audit toolchain and workspace layout (Rust workspace, Tauri standalone workspace)
@@ -31,6 +42,7 @@ This roadmap tracks independently verifiable work packages. Status legend: **Don
 - [x] Replicated Troubleshoot Support Bundle adapter (`stable`)
 - [x] DevDiag Capsule adapter (`beta`, capsule schema 0.1)
 - [x] ReproPack adapter (`beta`, schema_version 1)
+- [x] DiagHarbor Collection adapter (`diagharbor-collect`, `stable`, schema_version 1.0 — bundles produced by `diag-harbor collect`, v0.6.0)
 - [x] Upstream research and source references in module docs
 - [x] Synthetic fixtures for every adapter; end-to-end adapter tests
 - [x] Adapter SDK documentation and reference adapter crate (`diag-adapter-example`)
@@ -66,14 +78,15 @@ This roadmap tracks independently verifiable work packages. Status legend: **Don
 ## Phase 5 — CLI · Done
 
 - [x] `diag-harbor --version/--help`
-- [x] `inspect`, `files`, `search`, `timeline`, `diff`, `manifest`, `verify`, `export`, `adapters`, `keygen`, `plugin-sign`, `merge`, `nested`, `notebook` (`add` / `list` / `run` / `delete`)
+- [x] `inspect`, `files`, `search`, `timeline`, `diff`, `manifest`, `verify`, `export`, `collect`, `adapters`, `keygen`, `plugin-sign`, `merge`, `nested`, `notebook` (`add` / `list` / `run` / `delete`)
+- [x] `collect` (v0.6.0): local, read-only system collection into a DiagHarbor Collection (directory or `.zip`) — host/OS/hardware facts, processes, network interfaces and DNS, `--log` / `--system-logs` tail capture (`--max-log-bytes`), default redaction (`--no-redact`), overwrite protection (`--force`), `--json` summary, localized help/output; the output imports back through the `diagharbor-collect` adapter
 - [x] `manifest --sign-key [--signature-out]`, `verify --signature [--public-key]`, `export --template --organization --footer --accent`, global `--archive-passphrase-env`, `--plugin-signature` / `--plugin-public-key`, `keygen` / `manifest --passphrase-env`
 - [x] `--json` for every command; JSON errors on stderr
 - [x] Stable exit codes (2 usage, 3 not found/IO, 4 archive/security/limit, 5 format/parse/schema/adapter, 6 verification, 7 export, 8 database, 10 other, 130 cancelled)
 - [x] Unified stderr logging with `-v`/`-vv`
 - [x] Overwrite and input protection (bundles, manifests, signatures, keys)
 - [x] CLI localization: `--lang en|zh-CN` and `DIAGHARBOR_LANG` localize help text, clap usage/errors and human-readable output (English remains the default; JSON keys and machine values stay stable)
-- [x] CLI integration test suite (18 tests)
+- [x] CLI integration test suite (19 tests)
 
 ## Phase 6 — Desktop app, hardening, docs, CI · Done (Windows verified locally; Linux/macOS CI builds + headless smoke test; Linux GUI E2E in CI)
 

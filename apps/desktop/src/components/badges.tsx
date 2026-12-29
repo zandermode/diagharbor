@@ -87,7 +87,7 @@ export function AdapterBadge({ id }: { id: string }) {
   const tone: BadgeTone =
     id === "sosreport" || id === "supportconfig" || id === "replicated"
       ? "info"
-      : id === "devdiag" || id === "repropack"
+      : id === "devdiag" || id === "repropack" || id === "diagharbor-collect"
         ? "purple"
         : "neutral";
   return <Badge tone={tone}>{id}</Badge>;

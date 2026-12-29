@@ -11,6 +11,7 @@ description = "Format adapters, detection registry and import orchestration for 
 [dependencies]
 chrono.workspace = true
 diag-archive.workspace = true
+diag-collect.workspace = true
 diag-core.workspace = true
 diag-parser.workspace = true
 diag-schema.workspace = true

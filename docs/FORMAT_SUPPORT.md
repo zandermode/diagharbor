@@ -55,7 +55,7 @@ Name validation rejects: `..` traversal segments, absolute paths (`/…`, `C:\�
 
 ## Adapters
 
-Registry order: `sosreport` → `supportconfig` → `replicated` → `devdiag` → `repropack` → `generic`. The highest-confidence **supported** specific match wins. If a specific adapter recognises the structure but does not support the declared version, the import fails with `E_UNSUPPORTED_FORMAT` (exit code 5) instead of falling back to Generic.
+Registry order: `sosreport` → `supportconfig` → `replicated` → `devdiag` → `repropack` → `diagharbor-collect` → `generic`. The highest-confidence **supported** specific match wins. If a specific adapter recognises the structure but does not support the declared version, the import fails with `E_UNSUPPORTED_FORMAT` (exit code 5) instead of falling back to Generic.
 
 | Adapter | ID | Status | Supported upstream versions | Detection evidence |
 | --- | --- | --- | --- | --- |
@@ -64,9 +64,10 @@ Registry order: `sosreport` → `supportconfig` → `replicated` → `devdiag` �
 | Replicated Troubleshoot | `replicated` | stable | support-bundle layout (`version.yaml` + collector directories) | `version.yaml` plus marker directories `cluster-resources/`, `cluster-info/`, `host-collectors/`, `metadata/`, `execution-data/` and files `analysis.json`, `metadata/user.json` |
 | DevDiag Capsule | `devdiag` | beta | `capsule_schema_version` = `0.1` | Root `manifest.json` containing `capsule_schema_version`, `devdiag_version`, `files[]`, plus `report.json` / `findings.json` |
 | ReproPack | `repropack` | beta | `repropack.json` `schema_version` = `1` | `repropack.json` with `schema_version`, `command.argv`, `result.exit_code` |
+| DiagHarbor Collection | `diagharbor-collect` | stable | `collection.json` `schema_version` = `1.0` | Root (or single wrapper directory) `collection.json` with `collector.name` = `diagharbor-collect`, `schema_version`, `collected_at`, `files[]`; `host/host.txt` raises confidence |
 | Generic Archive | `generic` | stable | any ZIP/TAR/TAR.GZ/TAR.XZ/7z/directory | Always matches at confidence 0.1 as fallback |
 
-Adapter versions are reported separately from upstream format versions. `adapter_version` is the DiagHarbor crate version (`0.5.3`); `source.detected_version` is the upstream schema version when the adapter declares one.
+Adapter versions are reported separately from upstream format versions. `adapter_version` is the DiagHarbor crate version (`0.6.0`); `source.detected_version` is the upstream schema version when the adapter declares one.
 
 ### SOSReport (`sosreport/sos`)
 
@@ -169,6 +170,38 @@ Reference: [`snarang181/repropack`](https://github.com/snarang181/repropack) —
 
 - `run.sh` and `repo/` contents (`patch.diff`, `status.txt`, remotes) are preserved as raw evidence and **never executed or applied**.
 - Redaction in ReproPack bundles is performed by the producer and is not independently verified.
+
+### DiagHarbor Collection (`diagharbor-collect`) — stable
+
+Produced by `diag-harbor collect` (`diag-collect` crate). A collection is a directory or `.zip` archive with `collection.json` at the root (or under a single top-level directory) and raw evidence files beside it.
+
+**Collection layout**
+
+| Path | Content |
+| --- | --- |
+| `collection.json` | Manifest, schema `1.0`: `schema_version`, `collector { name: "diagharbor-collect", version }`, `collected_at` (RFC 3339 UTC), `redaction { applied, categories[] }`, `host`, `hardware`, `processes[]`, `network { interfaces[], dns_servers[] }`, `collectors[] { id, status: ok/partial/unavailable, notes[] }`, `files[] { path, category, size, sha256 }` |
+| `host/host.txt` | Hostname, collection time, timezone offset, uptime seconds, boot time |
+| `host/os-release.txt` | `/etc/os-release` on Linux, `sw_vers` output on macOS, synthesized key/value facts elsewhere |
+| `host/uname.txt` | `uname -a` on Unix, `ver` output on Windows, synthesized facts elsewhere |
+| `host/hardware.txt` | CPU model, CPU count, memory bytes |
+| `processes/processes.txt` | `ps -eo pid=,ppid=,user=,args=` on Unix; `tasklist /FO CSV /NH` on Windows |
+| `network/interfaces.txt` | `ip -o addr/link show` on Linux, `ifconfig` on macOS, `ipconfig /all` on Windows |
+| `logs/<name>` | Tail of each `--log` file and well-known system logs (`--system-logs`), capped at `--max-log-bytes` (default 4 MiB) |
+
+**What is structured**
+
+- Manifest `host` → `host` and `operating_system` (`Fact::Observed` from the manifest); `hardware` → `hardware`; `processes` → `processes`; `network` → `network.interfaces` and `network.dns_servers`; `collector.version` → runtime component `diagharbor-collect` (`diagnostic_tool`); `collected_at` → `metadata.collected_at`.
+- Logs under `logs/` are parsed into events and log sources by `common::collect_logs`.
+- Non-`ok` collectors and the producer-reported redaction claim are recorded in `source.notes`.
+
+**Version handling**
+
+- Only `schema_version = 1.0` is supported; other versions are recognised and rejected with `E_UNSUPPORTED_FORMAT`.
+
+**Limitations**
+
+- Manifest facts are self-reported by the collector and imported as observed from the manifest; raw command output and system files are preserved as evidence.
+- Redaction is applied by `diagharbor-collect` before packaging when enabled; the producer claim is not independently verified.
 
 ### Generic Archive (`generic`)
 

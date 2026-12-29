@@ -309,6 +309,28 @@ enum Commands {
         #[arg(long)]
         accent: Option<String>,
     },
+    /// Collect local system information into a DiagHarbor Collection (directory or .zip).
+    /// Read-only and fully local: nothing is uploaded.
+    Collect {
+        /// Output directory, or a .zip archive path. Refuses to overwrite existing output unless --force is given.
+        #[arg(long, short)]
+        output: PathBuf,
+        /// Disable the default redaction pass. Collected files may then contain secrets.
+        #[arg(long)]
+        no_redact: bool,
+        /// Log file to include (repeatable). The last --max-log-bytes bytes are kept.
+        #[arg(long = "log", value_name = "FILE")]
+        logs: Vec<PathBuf>,
+        /// Also include well-known system logs where the platform provides them.
+        #[arg(long)]
+        system_logs: bool,
+        /// Maximum bytes kept per log file (tail).
+        #[arg(long, default_value_t = diag_collect::DEFAULT_MAX_LOG_BYTES)]
+        max_log_bytes: u64,
+        /// Allow replacing an existing output directory or archive.
+        #[arg(long)]
+        force: bool,
+    },
     /// Save and run local analysis notebooks (saved deterministic queries).
     Notebook {
         #[command(subcommand)]
@@ -2514,6 +2536,81 @@ fn cmd_export(
     Ok(0)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn cmd_collect(
+    output: &Path,
+    no_redact: bool,
+    logs: &[PathBuf],
+    system_logs: bool,
+    max_log_bytes: u64,
+    force: bool,
+    json: bool,
+    verbose: u8,
+) -> DiagResult<i32> {
+    if max_log_bytes == 0 {
+        return Err(DiagError::Parse(t(
+            "--max-log-bytes must be greater than 0",
+        )));
+    }
+    if output.exists() && !force {
+        return Err(DiagError::Export(tf(
+            "refusing to overwrite existing output {path} (pass --force to replace it)",
+            &[("path", &output.display().to_string())],
+        )));
+    }
+    let options = diag_collect::CollectionOptions {
+        redact: !no_redact,
+        max_log_bytes,
+        logs: logs.to_vec(),
+        include_system_logs: system_logs,
+    };
+    log(verbose, 1, &t("Collecting local system information"));
+    let collection = diag_collect::collect_system(&options)?;
+    diag_collect::write_collection(&collection, output, force)?;
+    let manifest = &collection.manifest;
+    let redaction = if manifest.redaction.applied {
+        t("on")
+    } else {
+        t("OFF")
+    };
+    if json {
+        let collectors: Vec<serde_json::Value> = manifest
+            .collectors
+            .iter()
+            .map(|c| {
+                serde_json::json!({
+                    "id": c.id,
+                    "status": c.status,
+                    "notes": c.notes,
+                })
+            })
+            .collect();
+        print_json(&serde_json::json!({
+            "ok": true,
+            "output": output.display().to_string(),
+            "format": if diag_collect::is_zip_output(output) { "zip" } else { "directory" },
+            "schema_version": manifest.schema_version,
+            "collected_at": manifest.collected_at,
+            "files": collection.files.len(),
+            "redaction": {
+                "applied": manifest.redaction.applied,
+                "redactions": collection.redaction_total,
+            },
+            "collectors": collectors,
+        }))?;
+    } else {
+        print_text(&tf(
+            "Collected {files} file(s) into {path} (redaction {redaction})",
+            &[
+                ("files", &collection.files.len().to_string()),
+                ("path", &output.display().to_string()),
+                ("redaction", &redaction),
+            ],
+        ))?;
+    }
+    Ok(0)
+}
+
 fn cmd_adapters(json: bool, registry: &AdapterRegistry) -> DiagResult<i32> {
     let items: Vec<serde_json::Value> = registry
         .adapters()
@@ -2796,6 +2893,23 @@ fn run(cli: Cli) -> DiagResult<i32> {
             accent.as_deref(),
             verbose,
             &registry,
+        ),
+        Commands::Collect {
+            output,
+            no_redact,
+            logs,
+            system_logs,
+            max_log_bytes,
+            force,
+        } => cmd_collect(
+            &output,
+            no_redact,
+            &logs,
+            system_logs,
+            max_log_bytes,
+            force,
+            json,
+            verbose,
         ),
         Commands::Notebook { command } => cmd_notebook(command, json, verbose, &registry),
         Commands::Adapters => cmd_adapters(json, &registry),

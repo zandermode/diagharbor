@@ -53,7 +53,7 @@ Use `DetectionResult::no_match(adapter_id, adapter_name, status, reason)` for a 
 
 ### Registry behaviour
 
-`AdapterRegistry::new()` registers the built-in adapters in this order: `sosreport`, `replicated`, `devdiag`, `repropack`, `generic`.
+`AdapterRegistry::new()` registers the built-in adapters in this order: `sosreport`, `supportconfig`, `replicated`, `devdiag`, `repropack`, `diagharbor-collect`, `generic`.
 
 ```rust
 let mut registry = AdapterRegistry::new();

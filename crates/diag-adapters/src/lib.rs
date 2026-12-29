@@ -4,6 +4,7 @@
 //! confidence and supported versions, and converts source data into the Unified
 //! Diagnostic IR. The generic adapter is always the final fallback.
 
+pub mod collect;
 pub mod common;
 pub mod devdiag;
 pub mod generic;
@@ -129,6 +130,7 @@ impl AdapterRegistry {
                 Arc::new(replicated::ReplicatedAdapter),
                 Arc::new(devdiag::DevDiagAdapter),
                 Arc::new(repropack::ReproPackAdapter),
+                Arc::new(collect::CollectionAdapter),
                 Arc::new(generic::GenericAdapter),
             ],
         }

@@ -122,7 +122,7 @@ fn version_help_and_adapters() {
     let help = stdout(&out);
     for cmd in [
         "inspect", "files", "search", "timeline", "diff", "manifest", "verify", "export",
-        "adapters",
+        "collect", "adapters",
     ] {
         assert!(help.contains(cmd), "help missing subcommand {cmd}");
     }
@@ -135,6 +135,7 @@ fn version_help_and_adapters() {
         "replicated",
         "devdiag",
         "repropack",
+        "diagharbor-collect",
         "generic",
     ] {
         assert!(stdout(&out).contains(id));
@@ -157,6 +158,7 @@ fn version_help_and_adapters() {
             "replicated",
             "devdiag",
             "repropack",
+            "diagharbor-collect",
             "generic"
         ]
     );
@@ -172,6 +174,114 @@ fn version_help_and_adapters() {
         .find(|a| a["id"] == "generic")
         .unwrap();
     assert_eq!(generic["status"], "stable");
+}
+
+#[test]
+fn collect_creates_redacted_collection_and_inspects() {
+    let dir = tempdir().unwrap();
+    let log = dir.path().join("app.log");
+    fs::write(
+        &log,
+        format!(
+            "2025-01-01T10:00:00Z ERROR database connection refused\n2025-01-01T10:00:01Z ERROR login failed password={SECRET} api_key={API_KEY}\n"
+        ),
+    )
+    .unwrap();
+    let out_dir = dir.path().join("collection");
+    let out = run(&[
+        "collect",
+        "--output",
+        out_dir.to_str().unwrap(),
+        "--log",
+        log.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(code(&out), 0, "stderr: {}", stderr(&out));
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["format"], "directory");
+    assert_eq!(v["schema_version"], "1.0");
+    assert_eq!(v["redaction"]["applied"], true);
+    assert!(v["redaction"]["redactions"].as_u64().unwrap() >= 2);
+    assert!(out_dir.join("collection.json").is_file());
+    assert!(out_dir.join("host/host.txt").is_file());
+    let collected_log = fs::read_to_string(out_dir.join("logs/app.log")).unwrap();
+    assert!(!collected_log.contains(SECRET));
+    assert!(!collected_log.contains(API_KEY));
+    assert!(collected_log.contains("[REDACTED:password]"));
+    let manifest_text = fs::read_to_string(out_dir.join("collection.json")).unwrap();
+    assert!(!manifest_text.contains(SECRET));
+    let manifest: serde_json::Value = serde_json::from_str(&manifest_text).unwrap();
+    assert_eq!(manifest["collector"]["name"], "diagharbor-collect");
+    assert_eq!(manifest["redaction"]["applied"], true);
+    assert!(manifest["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["path"] == "logs/app.log"));
+
+    // Overwrite protection: existing output is refused with exit code 7.
+    let out = run(&["collect", "--output", out_dir.to_str().unwrap()]);
+    assert_eq!(code(&out), 7, "stderr: {}", stderr(&out));
+    assert!(stderr(&out).contains("--force"));
+
+    // --force replaces the existing output.
+    let out = run(&[
+        "collect",
+        "--output",
+        out_dir.to_str().unwrap(),
+        "--log",
+        log.to_str().unwrap(),
+        "--no-redact",
+        "--force",
+        "--json",
+    ]);
+    assert_eq!(code(&out), 0, "stderr: {}", stderr(&out));
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["redaction"]["applied"], false);
+    let unredacted_log = fs::read_to_string(out_dir.join("logs/app.log")).unwrap();
+    assert!(unredacted_log.contains(SECRET));
+
+    // The collection imports back through the diagharbor-collect adapter.
+    let out = run(&["inspect", out_dir.to_str().unwrap(), "--json"]);
+    assert_eq!(code(&out), 0, "stderr: {}", stderr(&out));
+    let inspected = parse_json_stdout(&out);
+    assert_eq!(inspected["summary"]["adapter_id"], "diagharbor-collect");
+    assert_eq!(
+        inspected["bundle"]["metadata"]["adapter_id"],
+        "diagharbor-collect"
+    );
+    assert!(!inspected["bundle"]["logs"].as_array().unwrap().is_empty());
+
+    // ZIP output.
+    let zip_path = dir.path().join("collection.zip");
+    let out = run(&[
+        "collect",
+        "--output",
+        zip_path.to_str().unwrap(),
+        "--log",
+        log.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(code(&out), 0, "stderr: {}", stderr(&out));
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["format"], "zip");
+    assert!(zip_path.is_file());
+    let out = run(&["inspect", zip_path.to_str().unwrap(), "--json"]);
+    assert_eq!(code(&out), 0, "stderr: {}", stderr(&out));
+    let inspected = parse_json_stdout(&out);
+    assert_eq!(inspected["summary"]["adapter_id"], "diagharbor-collect");
+
+    // A missing explicit log is an error (I/O, exit code 3).
+    let missing = dir.path().join("missing.log");
+    let out = run(&[
+        "collect",
+        "--output",
+        dir.path().join("other").to_str().unwrap(),
+        "--log",
+        missing.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&out), 3, "stderr: {}", stderr(&out));
 }
 
 #[test]

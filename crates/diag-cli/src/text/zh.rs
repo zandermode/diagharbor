@@ -201,6 +201,25 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         "Accent colour for HTML reports (#rrggbb). Invalid values are ignored" => {
             "HTML 报告的主题色（#rrggbb）。无效值将被忽略"
         }
+        "Collect local system information into a DiagHarbor Collection (directory or .zip). Read-only and fully local: nothing is uploaded" => {
+            "将本地系统信息采集为 DiagHarbor 采集包（目录或 .zip）。只读且完全本地：不会上传任何数据"
+        }
+        "Output directory, or a .zip archive path. Refuses to overwrite existing output unless --force is given" => {
+            "输出目录或 .zip 归档路径。未指定 --force 时拒绝覆盖已有输出"
+        }
+        "Disable the default redaction pass. Collected files may then contain secrets" => {
+            "禁用默认脱敏处理。采集到的文件可能包含敏感信息"
+        }
+        "Log file to include (repeatable). The last --max-log-bytes bytes are kept" => {
+            "要包含的日志文件（可重复指定）。仅保留最后 --max-log-bytes 字节"
+        }
+        "Also include well-known system logs where the platform provides them" => {
+            "同时包含平台提供的常见系统日志"
+        }
+        "Maximum bytes kept per log file (tail)" => "每个日志文件保留的最大字节数（取末尾）",
+        "Allow replacing an existing output directory or archive" => {
+            "允许替换已有的输出目录或归档"
+        }
         "Save and run local analysis notebooks (saved deterministic queries)" => {
             "保存并运行本地分析笔记本（保存的确定性查询）"
         }
@@ -607,6 +626,14 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         }
         "on" => "开启",
         "OFF" => "关闭",
+        "Collecting local system information" => "正在采集本地系统信息",
+        "refusing to overwrite existing output {path} (pass --force to replace it)" => {
+            "拒绝覆盖已有输出 {path}（如需替换请指定 --force）"
+        }
+        "Collected {files} file(s) into {path} (redaction {redaction})" => {
+            "已采集 {files} 个文件到 {path}（脱敏 {redaction}）"
+        }
+        "--max-log-bytes must be greater than 0" => "--max-log-bytes 必须大于 0",
         "error[{code}]: {message}" => "错误[{code}]：{message}",
         _ => return None,
     })

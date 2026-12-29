@@ -144,6 +144,14 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         "run.sh and repo/ contents are preserved as raw evidence and are never executed or applied." => {
             "run.sh 和 repo/ 内容作为原始证据保留，绝不会被执行或应用。"
         }
+        "Collection manifest facts (host, hardware, processes, network) are self-reported by diagharbor-collect and imported as observed from the manifest; raw command output and system files are preserved as evidence." => {
+            "采集包清单中的事实（主机、硬件、进程、网络）由 diagharbor-collect 自行报告，并按清单中的观察值导入；原始命令输出和系统文件作为证据保留。"
+        }
+        "Collected files were redacted by diagharbor-collect before packaging when redaction was enabled. The producer-reported redaction claim is not independently verified." => {
+            "启用脱敏时，采集到的文件在打包前已由 diagharbor-collect 脱敏。生产方报告的脱敏声明未经独立验证。"
+        }
+        "producer-reported redaction applied: yes" => "生产方报告的脱敏：已启用",
+        "producer-reported redaction applied: no" => "生产方报告的脱敏：未启用",
 
         // --- Adapter source notes / warnings (exact) ----------------------
         "Troubleshoot analysis.json is preserved as raw evidence; upstream analyzer outcomes are not imported as DiagHarbor findings." => {
@@ -551,6 +559,13 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         "detected Troubleshoot layout: {markers}" => "检测到 Troubleshoot 布局：{markers}",
         "detected supportconfig layout: {markers}" => "检测到 supportconfig 布局：{markers}",
         "producer-reported redaction_status: {status}" => "生产方报告的 redaction_status：{status}",
+        "producer-reported redaction categories: {categories}" => {
+            "生产方报告的脱敏类别：{categories}"
+        }
+        "collector '{id}' status {detail}" => "采集器“{id}”状态：{detail}",
+        "manifest host.boot_time is not RFC 3339: {v}" => {
+            "清单的 host.boot_time 不是 RFC 3339 格式：{v}"
+        }
         "capsule note: {note}" => "胶囊备注：{note}",
         "manifest lists {count} file(s) with producer-supplied SHA-256 values; run `diag-harbor verify` to recompute hashes" => {
             "清单列出了 {count} 个带生产方提供 SHA-256 值的文件；运行 `diag-harbor verify` 重新计算哈希"

@@ -2,6 +2,22 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] — 2026-12-29
+
+Local system collection (`diag-harbor collect`) — the first stage of the product roadmap.
+
+### Added
+
+- **System collection (`diag-collect`, `diag-harbor collect`)** — new workspace crate `diag-collect` that collects local system information into a **DiagHarbor Collection** (directory or `.zip`): `collection.json` (schema `1.0`, `collector.name = "diagharbor-collect"`) plus raw evidence files `host/host.txt`, `host/os-release.txt`, `host/uname.txt`, `host/hardware.txt`, `processes/processes.txt`, `network/interfaces.txt` and `logs/<name>`. Strictly local and read-only: well-known system files and a small fixed set of read-only commands (`uname`, `ps`/`tasklist`, `ip`/`ifconfig`/`ipconfig`, `sysctl`/`sw_vers`/`ver`, `/proc` files) bounded by a 5 s timeout and 512 KiB per command; nothing is uploaded. Facts recorded: hostname, OS name/version/id/kernel/architecture/pretty name, timezone, uptime and boot time, CPU model/count, memory, processes (pid, ppid, user, command), network interfaces (addresses, MAC, state) and DNS servers, per-collector status/notes (`ok` / `partial` / `unavailable`), and per-file size and SHA-256. Windows console output in the system ANSI code page (for example GBK on Chinese Windows) is decoded via `MultiByteToWideChar`.
+- **Redaction by default** — every collected file and the manifest are passed through `diag-redact` (11 built-in categories, `[REDACTED:<category>]` placeholders) before anything is written; the manifest records `redaction.applied` and the categories as a producer claim, and the CLI summary reports the number of redactions. `--no-redact` disables the pass.
+- **Log capture** — `--log <FILE>` (repeatable) includes log files, keeping the last `--max-log-bytes` bytes (default 4 MiB); `--system-logs` also includes well-known system logs where present (`/var/log/syslog`, `/var/log/messages`, `/var/log/kern.log` on Linux; `/var/log/system.log` on macOS). A missing explicit `--log` file is an error (exit code 3).
+- **`diag-harbor collect` CLI command** — `collect --output <DIR|FILE.zip> [--log FILE]... [--system-logs] [--max-log-bytes N] [--no-redact] [--force]`; refuses to overwrite an existing output unless `--force` (exit code 7); `--json` prints `{ok, output, format, schema_version, collected_at, files, redaction:{applied,redactions}, collectors}`; text output and `--lang zh-CN` help are localized.
+- **`diagharbor-collect` adapter (`diag-adapters::collect`)** — detects a collection by `collection.json` (`collector.name = diagharbor-collect`, `schema_version`, `collected_at`, `files[]`), supports schema `1.0` and rejects other versions explicitly (`E_UNSUPPORTED_FORMAT`). Parses the manifest into the Unified IR (host, OS, hardware, processes, network, runtime `diagharbor-collect`, logs/events via `collect_logs`) and records the producer-reported redaction claim as a note and limitation. Registered between `repropack` and `generic`. The desktop `list_adapters` command and adapter badge recognize the new adapter; the Chinese display name is `DiagHarbor 采集包`.
+- **Localization** — Chinese catalog entries for the new CLI help/messages and for the adapter limitations/notes in `diag-core::i18n`.
+- **Tests** — `diag-collect` unit tests (redacted log, directory + ZIP roundtrip, overwrite protection, missing log error, output decoding), `diag-adapters` collection adapter tests (directory, ZIP, unsupported schema version) and a CLI integration test (`collect` directory/ZIP, redaction on/off, overwrite protection, missing log, `inspect` roundtrip).
+- **Version metadata** bumped to **0.6.0** (`Cargo.toml`, desktop `Cargo.toml`, `tauri.conf.json`, `package.json`, `package-lock.json`, both `Cargo.lock` files, `docs/FORMAT_SUPPORT.md`).
+- **Verified locally** — `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` (252 passed, 0 failed, 3 env-gated ignored) on Windows 11 x64, plus a manual `diag-harbor collect` run (directory and `.zip` output, redacted log tail, `inspect` roundtrip, zh-CN help).
+
 ## [0.5.3] — 2026-12-29
 
 Release and CI macOS runner fix.
@@ -255,7 +271,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/zandermode/diagharbor/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/zandermode/diagharbor/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/zandermode/diagharbor/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/zandermode/diagharbor/compare/v0.5.0...v0.5.1

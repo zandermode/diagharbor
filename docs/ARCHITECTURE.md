@@ -22,12 +22,13 @@ DiagHarbor is split into a pure Rust workspace of small crates with explicit res
 │ Workbench crates                                                      │
 │  diag-search   diag-timeline   diag-diff   diag-evidence              │
 │  diag-redact   diag-report     diag-store  diag-schema                │
-│  diag-merge    diag-notebook                                          │
+│  diag-merge    diag-notebook   diag-collect                           │
 └───────────────┬───────────────────────────────────────────────────────┘
                 │
 ┌───────────────▼───────────────────────────────────────────────────────┐
 │ diag-adapters: AdapterRegistry, DiagnosticAdapter, import_bundle      │
-│   sosreport · replicated · devdiag · repropack · generic              │
+│   sosreport · supportconfig · replicated · devdiag · repropack ·      │
+│   diagharbor-collect · generic                                        │
 │ diag-adapter-wasm: WasmPlugin, WasmAdapter (wasmi sandbox, ABI v1)    │
 └───────────────┬─────────────────────────────┬─────────────────────────┘
                 │                             │
@@ -52,6 +53,7 @@ DiagHarbor is split into a pure Rust workspace of small crates with explicit res
 | `diag-archive` | Content-based archive detection and hardened read-only access; AES-encrypted ZIP and AES-256 encrypted 7z decryption; portable percent-encoding of non-Windows names; in-memory nested archive readers | `open`, `open_with_options`, `open_nested_bytes`, `open_nested_entry`, `detect_format`, `ArchiveReader`, `ArchiveOptions`, `ArchiveLimits`, `EntryKind`, `SecurityViolation` |
 | `diag-schema` | JSON Schema (Draft 2020-12) validation and schema version compatibility | `validate_bundle`, `check_schema_version`, `SchemaCompatibility` |
 | `diag-parser` | Encoding detection/decoding, timestamp parsing, structured documents, log-line parsing | `decode_text`, `parse_timestamp`, `parse_json`, `parse_yaml`, `parse_toml`, `parse_env`, log parsers |
+| `diag-collect` | Local, read-only system collection into a DiagHarbor Collection (directory or `.zip`): bounded command capture, platform facts, log tail capture and default redaction | `collect_system`, `write_collection`, `CollectionOptions`, `Collection`, `CollectionManifest`, `COLLECTION_SCHEMA_VERSION`, `COLLECTION_COLLECTOR_NAME` |
 | `diag-adapters` | Detection registry, adapter trait, import orchestration | `DiagnosticAdapter`, `AdapterRegistry`, `DetectionResult`, `import_bundle`, `import_bundle_with_registry`, `ImportOptions`, `ImportProgress`, `ImportStage` |
 | `diag-adapter-wasm` | Sandboxed WebAssembly plugin runtime for third-party adapters (wasmi, ABI v1), optional detached signature verification and wall-clock deadline (hard kill via helper runner process in the CLI/desktop; soft in-process fallback for embedders) | `WasmPlugin`, `WasmPluginLimits`, `WasmAdapter`, `PluginInfo`, `run_runner_stdio` |
 | `diag-search` | Streaming literal/regex search with context and filters; path search | `search_reader`, `SearchOptions`, `SearchResult`, `SearchHit`, `search_paths` |

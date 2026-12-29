@@ -12,14 +12,14 @@ DiagHarbor 是一个通用、与格式无关、隐私优先的支持包（suppor
 
 它不是日志查看器，也不是监控工具，而是面向支持工程师、SRE、平台团队和事件响应人员的证据工作台，用于处理来自客户、现场工程师和生产主机的诊断包。
 
-> 状态：**v0.5.3 — Release/CI macOS runner 修复与 macOS 通用包；v0.5.2 Linux GUI E2E 驱动路径修复；v0.5.1 CI 韧性修复；v0.5.0 后端与 CLI 本地化、跨平台验证。** v0.5.3 将 macOS 的 CI 与 Release 任务迁移到 Intel `macos-15-intel` runner，并构建通用（`x86_64` + `arm64`）macOS 应用/dmg，避免 GitHub 托管 arm64 runner 容量不足导致 v0.5.0–v0.5.2 的 macOS 任务被取消；应用代码与 0.5.0 相同。v0.5.2 为 Linux 端到端测试解析 `/usr/bin/WebKitWebDriver`（tauri-driver 需要路径而非裸命令名）；应用代码与 0.5.0 相同。 v0.5.0 将简体中文语言包从桌面界面扩展到 Rust 后端与 CLI：桌面后端在展示边界本地化 API 错误、适配器显示名称、内置发现项的标题/描述、限制说明、备注、源检查细节与导入进度，而规范 IR、SQLite 数据与 JSON 键仍保持英文；前端在启动和每次切换语言时同步后端语言。`diag-harbor --lang zh-CN`（或 `DIAGHARBOR_LANG=zh-CN`）可本地化所有命令的 `--help`、人类可读文本输出、详细日志与 CLI 自身错误信息，`--json` 仍保留稳定的英文键。中文词典改为按需加载的独立 chunk，英文用户不再下载它。CI 在 Windows、Linux、macOS 上运行无界面的桌面 `--smoke-test`，并新增在 `xvfb` 下驱动真实 Tauri 应用的 Linux GUI 端到端任务；桌面包元数据（`package.json`、`package-lock.json`、`tauri.conf.json`）统一为 0.5.0。v0.4.x 引入了可切换的简体中文桌面界面、独立的[英文版](README.md)与中文版 README、项目徽章与页面按需加载。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> 状态：**v0.6.0 — 本地系统采集（`diag-harbor collect`、`diag-collect`、`diagharbor-collect` 适配器）。** v0.6.0 实现了产品路线图的第一阶段：`diag-harbor collect` 只读采集本地系统信息（主机/操作系统、硬件、进程、网络接口、DNS），可选日志尾部（`--log`、`--system-logs`），并写出 DiagHarbor 采集包（目录或 `.zip`），默认脱敏（`--no-redact` 可关闭）；新的 `diagharbor-collect` 适配器可将采集包重新导入统一 IR，桌面端适配器列表与徽章也已识别它。v0.5.3 将 macOS 的 CI 与 Release 任务迁移到 Intel `macos-15-intel` runner，并构建通用（`x86_64` + `arm64`）macOS 应用/dmg，避免 GitHub 托管 arm64 runner 容量不足导致 v0.5.0–v0.5.2 的 macOS 任务被取消；应用代码与 0.5.0 相同。v0.5.2 为 Linux 端到端测试解析 `/usr/bin/WebKitWebDriver`（tauri-driver 需要路径而非裸命令名）；应用代码与 0.5.0 相同。 v0.5.0 将简体中文语言包从桌面界面扩展到 Rust 后端与 CLI：桌面后端在展示边界本地化 API 错误、适配器显示名称、内置发现项的标题/描述、限制说明、备注、源检查细节与导入进度，而规范 IR、SQLite 数据与 JSON 键仍保持英文；前端在启动和每次切换语言时同步后端语言。`diag-harbor --lang zh-CN`（或 `DIAGHARBOR_LANG=zh-CN`）可本地化所有命令的 `--help`、人类可读文本输出、详细日志与 CLI 自身错误信息，`--json` 仍保留稳定的英文键。中文词典改为按需加载的独立 chunk，英文用户不再下载它。CI 在 Windows、Linux、macOS 上运行无界面的桌面 `--smoke-test`，并新增在 `xvfb` 下驱动真实 Tauri 应用的 Linux GUI 端到端任务；桌面包元数据（`package.json`、`package-lock.json`、`tauri.conf.json`）统一为 0.5.0。v0.4.x 引入了可切换的简体中文桌面界面、独立的[英文版](README.md)与中文版 README、项目徽章与页面按需加载。自 v0.1.0 起已实现：沙箱化 WebAssembly 插件运行时（`diag-adapter-wasm`、CLI `--plugin`、桌面设置页）与可选的分离式插件签名；CLI 与桌面端通过终止辅助运行进程强制执行 30 秒墙钟截止时间；AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）；不可移植条目名的百分号编码；加密签名密钥文件（Argon2id + AES-256-GCM）与桌面端密钥生成/签名/本地固定可信公钥；基于内容哈希的诊断包更新检测；报告模板与品牌信息；Ed25519 签名清单；跨主机合并（`diag-merge`）；声明式分析笔记本（`diag-notebook`）；内存中的嵌套归档检查（ZIP/7z/TAR/GZ/XZ）；SUSE `supportconfig` 适配器；`proptest` 属性测试；`fuzz/` 下的 `cargo-fuzz` 目标与每周 CI 模糊测试；Vitest 组件测试与 Windows WebDriver/tauri-driver 端到端脚本；基于公开上游样例包的验证；Docker 构建的 Linux `.deb`/`.rpm` 包；以及 Windows、Linux、macOS 上的 GitHub Actions 构建与测试。各平台的确切验证情况见 [docs/TESTING.md](docs/TESTING.md)。下文所有“已实现”的功能均有真实代码与测试支撑；未实现或仅部分提供的能力在[未实现 / 已知限制](#未实现--已知限制)中明确列出。另见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
 ## 为什么选择 DiagHarbor
 
 - **与格式无关的导入** — 支持 ZIP、7z、TAR、TAR.GZ、TAR.XZ 与普通目录，按内容而非扩展名识别；AES 加密的 ZIP 条目与 AES-256 加密的 7z 归档（含加密文件头）可使用口令读取（ZipCrypto 仍被明确拒绝）。
-- **适配器体系** — 独立的适配器覆盖 SOSReport、SUSE supportconfig、Replicated Troubleshoot Support Bundle、DevDiag Capsule、ReproPack，以及通用归档（Generic Archive）回退。不受支持的上游版本会被明确拒绝，而不是猜测解析。
+- **适配器体系** — 独立的适配器覆盖 SOSReport、SUSE supportconfig、Replicated Troubleshoot Support Bundle、DevDiag Capsule、ReproPack、DiagHarbor 采集包（DiagHarbor Collection），以及通用归档（Generic Archive）回退。不受支持的上游版本会被明确拒绝，而不是猜测解析。
 - **认知诚实** — 每个值和发现都标注为 `Observed`（已观测）、`Inferred`（推断）或 `Unknown`（未知）。发现始终为 `Inferred`；完整性绝不被伪装成真实性。
 - **加固的归档读取** — 不释放到磁盘、不跟随符号链接，限制条目数/大小/压缩比/嵌套深度，支持协作式取消。
 - **默认仅本地运行** — 无网络调用、无遥测、不自动上传；桌面端 CSP 阻止所有远程来源。
@@ -30,7 +30,8 @@ DiagHarbor 是一个通用、与格式无关、隐私优先的支持包（suppor
 | 领域 | 已实现的能力 |
 | --- | --- |
 | 通用导入 | 按内容识别 ZIP / 7z / TAR / TAR.GZ / TAR.XZ / 目录；流式读取；进度事件与取消；针对归档炸弹、路径穿越、符号链接、设备、FIFO、重复路径的严格限制；不可移植文件名（`:`、`?`、`*`、保留设备名、尾部点号）通过百分号编码转换为安全键 |
-| 适配器 | SOSReport、SUSE supportconfig（`beta`，supportutils 3.x）、Replicated Troubleshoot、DevDiag Capsule、ReproPack、Generic Archive；基于置信度的适配器注册表选择，并明确拒绝不支持的版本 |
+| 适配器 | SOSReport、SUSE supportconfig（`beta`，supportutils 3.x）、Replicated Troubleshoot、DevDiag Capsule、ReproPack、DiagHarbor 采集包（`diagharbor-collect`）、Generic Archive；基于置信度的适配器注册表选择，并明确拒绝不支持的版本 |
+| 系统采集 | `diag-harbor collect`（`diag-collect`）：只读采集本地系统信息为 DiagHarbor 采集包（目录或 `.zip`）——主机/操作系统/硬件信息、进程、网络接口与 DNS、`--log` / `--system-logs` 日志尾部（`--max-log-bytes`）、默认脱敏（`--no-redact`）、覆盖保护（`--force`）、`--json` 摘要；输出可通过 `diagharbor-collect` 适配器重新导入 |
 | 加密归档 | 内存中解密 AES 加密 ZIP（AE-1/AE-2）与 AES-256 加密 7z（含加密文件头）（CLI `--archive-passphrase-env`，桌面导入口令仅保存在会话内存中）；ZipCrypto 条目被明确拒绝 |
 | 统一 IR | `DiagnosticBundle` 包含元数据、来源、主机、操作系统、硬件、运行时、软件包、服务、容器、进程、网络、文件、日志、事件、发现与证据，均带出处和信任状态；JSON Schema Draft 2020-12 校验 |
 | 资源管理器 | 三栏界面（文件树、安全查看器、元数据）；原始分块查看器（编码错误提示、二进制十六进制预览）；JSON/YAML/TOML 格式化；内容/日志搜索与路径搜索；单文件 SHA-256 |
@@ -42,7 +43,7 @@ DiagHarbor 是一个通用、与格式无关、隐私优先的支持包（suppor
 | 报告 | 独立离线 HTML（内联 CSS、`default-src 'none'` CSP）、Markdown 摘要与 JSON 导出；模板 `standard` / `executive` / `minimal`；可选组织名、页脚与校验过的强调色；默认自动脱敏；可选差异与验证章节；拒绝覆盖输入文件或已有输出 |
 | 合并与笔记本 | `diag-merge`：跨诊断包的合并 UTC 时间线、按主机标签、主机摘要与基于锚点的时间关联聚类（标记 `cross_host`）——CLI `merge` 与桌面合并页；`diag-notebook`：声明式、确定性的已保存查询（搜索、时间线、发现筛选——不含脚本），存储于本地 SQLite——CLI `notebook` 与桌面笔记本页 |
 | 桌面应用 | Tauri 2 + React 19 + TypeScript + Tailwind，共 12 个页面：仪表盘（内容哈希源变更检测与原地重新导入）、导入（可选归档口令）、资源管理器、时间线、对比、发现、嵌套归档、合并（分页预览）、笔记本、报告（模板与品牌）、证据（清单、密钥生成、签名、固定可信公钥与签名验证）、设置（语言选择、WASM 插件加载/移除、可选签名验证）——每个视图都调用真实的 Rust 后端；界面支持 English / 简体中文切换 |
-| CLI | `diag-harbor` 提供 `inspect`、`files`、`search`、`timeline`、`diff`、`manifest`、`verify`、`export`、`adapters`、`keygen`、`plugin-sign`、`merge`、`nested`、`notebook`（`add`/`list`/`run`/`delete`）；支持 `--json`；稳定的错误码与退出码 |
+| CLI | `diag-harbor` 提供 `inspect`、`files`、`search`、`timeline`、`diff`、`manifest`、`verify`、`export`、`collect`、`adapters`、`keygen`、`plugin-sign`、`merge`、`nested`、`notebook`（`add`/`list`/`run`/`delete`）；支持 `--json`；稳定的错误码与退出码 |
 | 可扩展性 | `DiagnosticAdapter` trait、`AdapterRegistry::register`、参考适配器 [`crates/diag-adapter-example`](crates/diag-adapter-example)、通过 `diag-adapter-wasm` 实现的沙箱化 WebAssembly 插件（零宿主导入、内存/燃料/大小限制、硬 30 秒墙钟截止时间、可选分离式 Ed25519 插件签名、宿主侧 IR 净化），详见 [docs/ADAPTER_SDK.md](docs/ADAPTER_SDK.md) |
 
 ## 快速开始
@@ -67,6 +68,10 @@ CLI 可执行文件位于 `target/debug/diag-harbor`（或 `target/release/diag-
 ### 使用 CLI
 
 ```powershell
+# 将本地系统信息采集为 DiagHarbor 采集包（目录或 .zip）；默认开启脱敏
+diag-harbor collect -o C:\bundles\local-collection.zip --log C:\logs\app.log
+diag-harbor inspect C:\bundles\local-collection.zip
+
 # 诊断包摘要（ZIP、7z、TAR、TAR.GZ、TAR.XZ 或目录）
 diag-harbor inspect C:\bundles\sosreport-host-2026.tar.xz
 
@@ -263,7 +268,7 @@ npm run tauri build -- --bundles nsis
 输出：
 
 - 可执行文件：`apps\desktop\src-tauri\target\release\diagharbor-desktop.exe`
-- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.5.3_x64-setup.exe`
+- 安装包：`apps\desktop\src-tauri\target\release\bundle\nsis\DiagHarbor_0.6.0_x64-setup.exe`
 
 安装包使用按用户安装模式（`currentUser`），标识符为 `dev.diagharbor.workbench`。
 
@@ -289,6 +294,7 @@ DiagHarbor 对自身不做的能力保持诚实。以下内容在当前代码库
 - **桌面 UI 自动化测试（部分）** — `npm test` 共 19 个 Vitest 测试，覆盖 API 层、格式化、i18n 翻译/插值与语言切换、设置页插件加载校验、合并分页；另有 5 个桌面后端单元测试与 `cargo clippy --all-targets -- -D warnings`，无界面 `--smoke-test` 在 CI 的 Windows、Linux、macOS 上覆盖适配器注册表、诊断包导入、报告渲染、本地存储与本地化。WebDriver E2E 脚本（导入、仪表盘、发现、资源管理器、设置、证据）在 Windows 本地（`msedgedriver`）验证通过，并在 CI 的 Linux `xvfb` 环境（`WebKitWebDriver`）中运行；macOS 未运行 E2E。
 - **真实诊断包验证（部分）** — SOSReport 与 Replicated Troubleshoot 已基于公开上游样例包验证；SUSE supportconfig、DevDiag Capsule、ReproPack 目前仅依赖合成夹具，仍需使用真实、经授权且脱敏的厂商诊断包进行验证。
 - **Beta 适配器** — SUSE supportconfig、DevDiag Capsule 与 ReproPack 为 `beta`：依据上游源码实现并使用合成夹具，上游格式可能变化。
+- **系统采集（部分）** — `diag-harbor collect` 覆盖主机/操作系统/硬件信息、进程、网络接口与 DNS，以及默认脱敏的日志尾部采集。不采集软件包、服务、容器、内核日志（`journalctl`/`dmesg`）、已安装软件或磁盘/文件系统使用情况；采集只运行一组固定的只读命令（`uname`、`ps`/`tasklist`、`ip`/`ifconfig`/`ipconfig`、`sysctl`/`sw_vers`/`ver`，Windows 上另用 PowerShell 获取运行时间与内存），并受时间与大小限制。清单中的事实由采集器自行报告，脱敏声明未经独立验证。Windows 已在本地实际运行；Linux 与 macOS 的采集器仅由 CI 测试覆盖（当前环境没有物理 Linux/macOS 主机）。桌面端没有采集界面——入口是 CLI，桌面应用通过 `diagharbor-collect` 适配器导入生成的采集包。
 - **更多适配器** — `journalctl` 诊断包、Kubernetes 集群转储、`docker save` 诊断、Windows `Get-ComputerInfo`/`msinfo` 等需要先完成上游验证，目前未包含。
 - **诊断包更新检测** — 桌面端比较源的 SHA-256 内容哈希（普通文件按大小/mtime/SHA-256；目录源按相对路径、大小与内容哈希的树哈希）；仅元数据变化会报告为未变化并附说明。未作为 CLI 命令提供。
 
@@ -314,6 +320,7 @@ DiagHarbor 对自身不做的能力保持诚实。以下内容在当前代码库
 - Replicated Troubleshoot Support Bundle — [`replicatedhq/troubleshoot`](https://github.com/replicatedhq/troubleshoot)
 - DevDiag Capsule — [`meedoomastafa/devdiag`](https://github.com/meedoomastafa/devdiag)
 - ReproPack — [`snarang181/repropack`](https://github.com/snarang181/repropack)
+- DiagHarbor 采集包 — 由本仓库的 `diag-harbor collect` 生成（见 [docs/FORMAT_SUPPORT.md](docs/FORMAT_SUPPORT.md#diagharbor-collection-diagharbor-collect--stable)）
 
 ## 许可证
 

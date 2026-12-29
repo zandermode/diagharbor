@@ -5,6 +5,7 @@ members = [
     "crates/diag-archive",
     "crates/diag-schema",
     "crates/diag-parser",
+    "crates/diag-collect",
     "crates/diag-adapters",
     "crates/diag-search",
     "crates/diag-timeline",
@@ -23,7 +24,7 @@ members = [
 exclude = ["apps/desktop/src-tauri/target"]
 
 [workspace.package]
-version = "0.5.3"
+version = "0.6.0"
 edition = "2021"
 rust-version = "1.93"
 license = "Apache-2.0"
@@ -63,6 +64,7 @@ diag-core = { path = "crates/diag-core" }
 diag-archive = { path = "crates/diag-archive" }
 diag-schema = { path = "crates/diag-schema" }
 diag-parser = { path = "crates/diag-parser" }
+diag-collect = { path = "crates/diag-collect" }
 diag-adapters = { path = "crates/diag-adapters" }
 diag-search = { path = "crates/diag-search" }
 diag-timeline = { path = "crates/diag-timeline" }

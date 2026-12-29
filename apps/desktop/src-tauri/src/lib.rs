@@ -6,6 +6,7 @@
 
 use chrono::{DateTime, Utc};
 use diag_adapter_wasm::{WasmAdapter, WasmPlugin, WasmPluginLimits};
+use diag_adapters::collect::SUPPORTED_COLLECTION_SCHEMA;
 use diag_adapters::devdiag::SUPPORTED_CAPSULE_SCHEMA;
 use diag_adapters::repropack::SUPPORTED_REPROPACK_SCHEMA;
 use diag_adapters::{
@@ -896,6 +897,10 @@ fn list_adapters(state: State<'_, AppState>) -> ApiResult<Vec<AdapterDto>> {
                 "repropack" => (
                     vec![format!("repropack.json schema_version {SUPPORTED_REPROPACK_SCHEMA}")],
                     "github.com/snarang181/repropack — repropack.json schema".to_string(),
+                ),
+                "diagharbor-collect" => (
+                    vec![format!("collection.json schema_version {SUPPORTED_COLLECTION_SCHEMA}")],
+                    "DiagHarbor `diag-harbor collect` — collection.json schema".to_string(),
                 ),
                 _ => (
                     vec!["ZIP, 7z, TAR, TAR.GZ, TAR.XZ, directory".to_string()],
