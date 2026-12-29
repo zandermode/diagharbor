@@ -42,6 +42,7 @@ pub const MAX_PROCESSES: usize = 2000;
 pub const MAX_INTERFACES: usize = 256;
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
+#[cfg(windows)]
 const POWERSHELL_TIMEOUT: Duration = Duration::from_secs(8);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
