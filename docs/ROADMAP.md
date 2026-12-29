@@ -11,7 +11,7 @@ The four product stages from the original plan map onto this roadmap as follows:
 | 1. Diagnostic tool | Cross-platform CLI, system collection, log redaction, diagnostic bundle export | **Done** — `diag-harbor` CLI (inspect, search, timeline, diff, verify, export, …), system collection `diag-collect` + `diag-harbor collect` (v0.6.0), `diag-redact` default redaction, offline HTML/Markdown/JSON reports |
 | 2. Open standard | Diagnostic bundle format specification, plugin SDK, developer API | **Done** — versioned [SPECIFICATION.md](SPECIFICATION.md) v1.0 (IR, DiagHarbor Collection, manifest, report, plugin ABI), JSON Schemas incl. `collection.schema.json` (`diag-harbor spec` / `schema`), guest plugin SDK `diag-plugin-sdk` + reference guest plugin `diag-plugin-example`, `plugin-verify` / `--require-plugin-signature`, stable developer API facade crate `diagharbor` ([DEVELOPER_API.md](DEVELOPER_API.md)) (v0.7.0) |
 | 3. Developer ecosystem | GitHub Issues, GitLab, Jira integrations; one-click diagnostic bundles from third-party apps | **Done** — `diag-issue` crate + `diag-harbor issue` (redacted Markdown drafts, `--create` via GitHub/GitLab/Jira HTTP APIs with env-only tokens, `--collect` one-click bundles, `--out` draft JSON), `diagharbor::issue` facade (`submit`, `collect_and_submit`), [INTEGRATIONS.md](INTEGRATIONS.md) (v0.8.0) |
-| 4. Team infrastructure | Self-hosted diagnostic center, team permissions, bundle management and fault analysis | **Planned** |
+| 4. Team infrastructure | Self-hosted diagnostic center, team permissions, bundle management and fault analysis | **Done** — `diag-center` crate + `diagharbor-center` server (`serve`, `token`, `add-user`, `hash-token`), HTTP API v1 (health, users, bundle upload/list/show/report/timeline/search/download/delete, multi-bundle `analyze`), roles `admin`/`member`/`viewer` with SHA-256-hashed bearer tokens, `diag-harbor center ...` client commands, [CENTER.md](CENTER.md) (v0.9.0) |
 
 ## Phase 0 — Foundation & architecture · Done
 
@@ -122,6 +122,18 @@ The four product stages from the original plan map onto this roadmap as follows:
 - [x] One-click diagnostic bundle generation from third-party apps: `issue --collect OUT` collects the local system into a DiagHarbor Collection, then drafts from it; `diagharbor::issue::collect_and_submit` / `submit` / `draft_from_path` expose the same flow to Rust applications
 - [x] Tests: `diag-issue` unit tests plus integration tests against a local `TcpListener` mock tracker (exact request line, auth headers, payloads, response parsing, error mapping); CLI integration tests for drafts, `--create`, `--out`, `--collect` and invalid invocations; facade tests
 - [x] Documentation: `docs/INTEGRATIONS.md`, DEVELOPER_API / ARCHITECTURE / LOCALIZATION / TESTING updates, README (English and Chinese)
+
+## Phase 9 — Team infrastructure (v0.9.0) · Done
+
+- [x] `diag-center` crate: `CenterConfig`, `CenterServer` (`bind`, `local_addr`, `serve`, `spawn`), `UsersFile` (offline user store with SHA-256 token hashes), `Role` (`admin`/`member`/`viewer`), `hash_token`/`generate_token`/`new_token`, `BundleRecord`, `CenterClient`, `CENTER_API_VERSION = "1.0"`
+- [x] Self-hosted HTTP server `diagharbor-center` (minimal HTTP/1.1 on `std::net::TcpListener`, default bind `127.0.0.1:8787`, 64 KiB header limit, `Content-Length` bodies with `Expect: 100-continue`, 60 s timeouts): `GET /api/v1/health`, `GET /api/v1/me`, user management (`GET`/`POST /api/v1/users`, `DELETE /api/v1/users/{name}`), bundle management (`GET`/`POST /api/v1/bundles`, `GET`/`DELETE /api/v1/bundles/{id}`, `GET .../download`), `GET .../report?format=html|markdown|json&redact=`, `GET .../timeline?limit=`, `GET .../search?q=&regex=&limit=`, `POST /api/v1/analyze`
+- [x] Team permissions: bearer tokens (`Authorization: Bearer <token>`, stored only as SHA-256 hashes), bootstrap admin from `DIAGHARBOR_CENTER_TOKEN` on an empty users file, admin-only user management, members upload and delete their own bundles, viewers read-only, last admin protected
+- [x] Bundle management: content-addressed ids (`bnd-<sha256[..16]>`), deduplicating uploads, import validation with the standard adapter registry, size and count limits (`--max-bundle-bytes`, `--max-bundles`), atomic index persistence, on-disk layout under `<data-dir>/bundles/<id>/bundle.zip`
+- [x] Fault analysis: `POST /api/v1/analyze` merges 1–32 stored bundles through `diag-merge` (cross-host timeline, correlation clusters); stored-bundle `report`, `timeline` and `search` reuse `diag-report`, `diag-timeline` and `diag-search`
+- [x] `diag-harbor center` CLI client: `health`, `whoami`, `push`, `list`, `show`, `report`, `timeline`, `search`, `analyze`, `download`, `delete`, `users`, `user-add`, `user-delete`; `--server` / `$DIAGHARBOR_CENTER_URL`, `--token-env` / `$DIAGHARBOR_CENTER_TOKEN`, overwrite-protected outputs, JSON and localized text output
+- [x] Server administration commands: `diagharbor-center serve`, `token`, `add-user`, `hash-token`
+- [x] Tests: `diag-center` unit tests plus integration tests against a real server on `127.0.0.1:0` (auth, roles, uploads, dedupe, limits, report/timeline/search/download/delete, analyze, persistence across restarts, client validation); CLI integration tests driving a real center through every `center` subcommand
+- [x] Documentation: `docs/CENTER.md`, ARCHITECTURE / DEVELOPER_API / LOCALIZATION / TESTING updates, README (English and Chinese), CHANGELOG
 
 ## Future work
 

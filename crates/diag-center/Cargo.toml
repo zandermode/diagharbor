@@ -1,0 +1,35 @@
+[package]
+name = "diag-center"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Self-hosted DiagHarbor diagnostic center: bundle upload/management, team roles, reports, timeline, search and cross-host analysis over a minimal HTTP API."
+
+[[bin]]
+name = "diagharbor-center"
+path = "src/bin/diagharbor-center.rs"
+
+[dependencies]
+chrono.workspace = true
+clap.workspace = true
+diag-adapters.workspace = true
+diag-archive.workspace = true
+diag-core.workspace = true
+diag-merge.workspace = true
+diag-redact.workspace = true
+diag-report.workspace = true
+diag-search.workspace = true
+diag-timeline.workspace = true
+hex.workspace = true
+rand_core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true

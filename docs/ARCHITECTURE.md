@@ -23,6 +23,7 @@ DiagHarbor is split into a pure Rust workspace of small crates with explicit res
 │  diag-search   diag-timeline   diag-diff   diag-evidence              │
 │  diag-redact   diag-report     diag-store  diag-schema                │
 │  diag-merge    diag-notebook   diag-collect   diag-schema   diag-issue│
+│  diag-center: CenterServer, CenterClient, UsersFile, Role (HTTP v1)   │
 └───────────────┬───────────────────────────────────────────────────────┘
                 │
 ┌───────────────▼───────────────────────────────────────────────────────┐
@@ -63,6 +64,7 @@ DiagHarbor is split into a pure Rust workspace of small crates with explicit res
 | `diag-redact` | Built-in + custom redaction, whitelist, idempotent placeholders | `redact_text`, `RedactionConfig`, `RedactionCategory`, `CustomRule`, `RedactionResult` |
 | `diag-report` | Offline HTML, Markdown and JSON reports with templates and branding | `render_html`, `render_markdown`, `render_json`, `ReportOptions`, `ReportTemplate`, `ReportBranding` |
 | `diag-issue` | Issue tracker integrations (GitHub, GitLab, Jira): redacted issue drafts and issue creation through tracker HTTP APIs (tokens from environment only) | `render_issue_draft`, `create_issue`, `IssueDraft`, `IssueOptions`, `IssueTarget`, `IssueCredentials`, `CreatedIssue`, `credentials_from_env` |
+| `diag-center` | Self-hosted diagnostic center: HTTP API v1 server (`diagharbor-center`), team users and roles with SHA-256-hashed bearer tokens, content-addressed bundle storage, reports/timeline/search/cross-host analysis over stored bundles, and `CenterClient` used by `diag-harbor center` | `CenterConfig`, `CenterServer`, `CenterHandle`, `CenterClient`, `Role`, `User`, `UsersFile`, `BundleRecord`, `hash_token`, `new_token`, `CENTER_API_VERSION` |
 | `diag-store` | SQLite persistence for bundles, reports, settings and notebooks | `Store`, `StoredBundle`, `ReportRecord`, `NotebookRecord` |
 | `diag-merge` | Cross-host bundle merge and correlation clusters | `merge_bundles`, `MergeOptions`, `MergedTimeline`, `MergedEvent`, `MergedFinding`, `HostSummary`, `CorrelationCluster` |
 | `diag-notebook` | Deterministic saved analysis notebooks | `NotebookQuery`, `NotebookSearch`, `NotebookTimeline`, `NotebookFindings`, `NotebookRunOptions`, `NotebookResult`, `run_notebook`, `filter_findings` |

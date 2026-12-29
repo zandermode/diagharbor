@@ -67,7 +67,7 @@ Registry order: `sosreport` → `supportconfig` → `replicated` → `devdiag` �
 | DiagHarbor Collection | `diagharbor-collect` | stable | `collection.json` `schema_version` = `1.0` | Root (or single wrapper directory) `collection.json` with `collector.name` = `diagharbor-collect`, `schema_version`, `collected_at`, `files[]`; `host/host.txt` raises confidence |
 | Generic Archive | `generic` | stable | any ZIP/TAR/TAR.GZ/TAR.XZ/7z/directory | Always matches at confidence 0.1 as fallback |
 
-Adapter versions are reported separately from upstream format versions. `adapter_version` is the DiagHarbor crate version (`0.8.0`); `source.detected_version` is the upstream schema version when the adapter declares one.
+Adapter versions are reported separately from upstream format versions. `adapter_version` is the DiagHarbor crate version (`0.9.0`); `source.detected_version` is the upstream schema version when the adapter declares one.
 
 ### SOSReport (`sosreport/sos`)
 

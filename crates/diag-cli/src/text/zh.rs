@@ -757,6 +757,134 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
             "仅为草稿——传入 --create 可提交到跟踪平台"
         }
         "unable to write {path}: {e}" => "无法写入 {path}：{e}",
+        // Stage 4 (v0.9.0) — self-hosted diagnostic center client.
+        "Manage bundles on a self-hosted DiagHarbor diagnostic center" => {
+            "在自建 DiagHarbor 诊断中心上管理诊断包"
+        }
+        "Center base URL, e.g. http://127.0.0.1:8787. Defaults to $DIAGHARBOR_CENTER_URL" => {
+            "诊断中心地址，例如 http://127.0.0.1:8787。默认为 $DIAGHARBOR_CENTER_URL"
+        }
+        "Environment variable holding the bearer token (default: DIAGHARBOR_CENTER_TOKEN)" => {
+            "保存 Bearer 令牌的环境变量（默认：DIAGHARBOR_CENTER_TOKEN）"
+        }
+        "Check that a diagnostic center is reachable" => "检查诊断中心是否可达",
+        "Show the authenticated center user and role" => "显示当前认证的成员及其角色",
+        "Upload a bundle archive to the center" => "将诊断包归档上传到诊断中心",
+        "Bundle archive to upload (ZIP, 7z, TAR, TAR.GZ or TAR.XZ)" => {
+            "要上传的诊断包归档（ZIP、7z、TAR、TAR.GZ 或 TAR.XZ）"
+        }
+        "Name stored with the bundle. Defaults to the file name" => {
+            "诊断包的存储名称。默认为文件名"
+        }
+        "List bundles stored on the center" => "列出诊断中心上存储的诊断包",
+        "Show one bundle record" => "显示单个诊断包记录",
+        "Bundle id (for example bnd-0123456789abcdef)" => {
+            "诊断包 ID（例如 bnd-0123456789abcdef）"
+        }
+        "Render a stored bundle as an HTML, Markdown or JSON report" => {
+            "将已存储的诊断包渲染为 HTML、Markdown 或 JSON 报告"
+        }
+        "Report format: html, markdown or json" => "报告格式：html、markdown 或 json",
+        "Disable the default redaction pass" => "禁用默认的脱敏处理",
+        "Write the report to this file instead of stdout. Refuses to overwrite unless --force is given" => {
+            "将报告写入此文件而不是标准输出。未指定 --force 时拒绝覆盖"
+        }
+        "Allow replacing an existing --output file" => "允许替换已存在的 --output 文件",
+        "Show the merged timeline of a stored bundle" => "显示已存储诊断包的合并时间线",
+        "Maximum number of timeline entries" => "时间线条目的最大数量",
+        "Search file contents of a stored bundle" => "搜索已存储诊断包的文件内容",
+        "Search query (literal, or regex with --regex)" => {
+            "搜索关键词（字面量，或配合 --regex 使用正则表达式）"
+        }
+        "Treat the query as a regular expression" => "将搜索关键词视为正则表达式",
+        "Maximum number of hits" => "匹配结果的最大数量",
+        "Merge several stored bundles for cross-host fault analysis" => {
+            "合并多个已存储的诊断包以进行跨主机故障分析"
+        }
+        "Bundle ids to analyze together" => "要一起分析的诊断包 ID",
+        "Download a stored bundle archive" => "下载已存储的诊断包归档",
+        "Output file. Refuses to overwrite unless --force is given" => {
+            "输出文件。未指定 --force 时拒绝覆盖"
+        }
+        "Delete a stored bundle" => "删除已存储的诊断包",
+        "List center users (admin only)" => "列出诊断中心成员（仅管理员）",
+        "Create a center user and print its token once (admin only)" => {
+            "创建诊断中心成员并仅显示一次令牌（仅管理员）"
+        }
+        "User name" => "成员名称",
+        "User role: admin, member or viewer" => "成员角色：admin、member 或 viewer",
+        "Delete a center user (admin only)" => "删除诊断中心成员（仅管理员）",
+        "center server URL is required: pass --server URL or set DIAGHARBOR_CENTER_URL" => {
+            "需要诊断中心地址：请传入 --server URL 或设置 DIAGHARBOR_CENTER_URL"
+        }
+        "environment variable {var} is not set or empty (center bearer token)" => {
+            "环境变量 {var} 未设置或为空（诊断中心 Bearer 令牌）"
+        }
+        "Diagnostic center {server} is healthy (API v{version}, {bundles} bundle(s))" => {
+            "诊断中心 {server} 运行正常（API v{version}，{bundles} 个诊断包）"
+        }
+        "Signed in as {name} ({role})" => "已登录为 {name}（{role}）",
+        "Bundle {id} already exists on the center ({name}, {findings} finding(s))" => {
+            "诊断包 {id} 已存在于诊断中心（{name}，{findings} 条发现）"
+        }
+        "Uploaded bundle {id} to the center ({name}, {findings} finding(s))" => {
+            "已上传诊断包 {id} 到诊断中心（{name}，{findings} 条发现）"
+        }
+        "No bundles stored on the center" => "诊断中心尚未存储任何诊断包",
+        "Bundles on the center:" => "诊断中心上的诊断包：",
+        "  {id}  {name}  by {uploaded_by}  {uploaded_at}  findings={findings} critical={critical}" => {
+            "  {id}  {name}  上传者 {uploaded_by}  {uploaded_at}  发现={findings} 严重={critical}"
+        }
+        "Bundle       : {id}" => "诊断包       : {id}",
+        "Name         : {name}" => "名称         : {name}",
+        "Title        : {title}" => "标题         : {title}",
+        "Host         : {host}" => "主机         : {host}",
+        "SHA-256      : {sha}" => "SHA-256      : {sha}",
+        "Size         : {size} bytes" => "大小         : {size} 字节",
+        "Uploaded by  : {by} at {at}" => "上传者       : {by}，时间 {at}",
+        "Adapter      : {adapter} ({adapter_name})" => "适配器       : {adapter}（{adapter_name}）",
+        "Parse status : {status}" => "解析状态     : {status}",
+        "Findings     : {findings} ({critical} critical)" => {
+            "发现         : {findings} 条（{critical} 条严重）"
+        }
+        "Events       : {events} ({errors} errors, {warnings} warnings)" => {
+            "事件         : {events} 条（{errors} 条错误，{warnings} 条警告）"
+        }
+        "Files        : {files}" => "文件         : {files}",
+        "Schema       : {schema}" => "Schema       : {schema}",
+        "Saved {format} report for {id} to {path} ({size} bytes)" => {
+            "已将 {id} 的 {format} 报告保存到 {path}（{size} 字节）"
+        }
+        "Timeline for {id}: {dated} dated, {undated} undated, truncated={truncated}" => {
+            "{id} 的时间线：{dated} 条带时间，{undated} 条无时间，已截断={truncated}"
+        }
+        "{ts} [{severity}] {message}" => "{ts} [{severity}] {message}",
+        "No matches for {query} in {id}" => "在 {id} 中未找到与 {query} 匹配的内容",
+        "Search results for {query} in {id}: {n} hit(s)" => {
+            "在 {id} 中搜索 {query} 的结果：{n} 条匹配"
+        }
+        "Results truncated — raise --limit for more hits" => {
+            "结果已截断——可提高 --limit 获取更多匹配"
+        }
+        "{path}:{line}:{column}: {text}" => "{path}:{line}:{column}: {text}",
+        "Analyzed {n} bundle(s): {hosts} host(s), {events} event(s), {findings} finding(s), {clusters} cluster(s)" => {
+            "已分析 {n} 个诊断包：{hosts} 台主机，{events} 条事件，{findings} 条发现，{clusters} 个关联簇"
+        }
+        "Analysis was truncated — narrow the inputs for full detail" => {
+            "分析结果已截断——请缩小输入范围以查看完整内容"
+        }
+        "  cluster {start} .. {end}  hosts=[{hosts}]  events={events}  errors={errors}  warnings={warnings}" => {
+            "  关联簇 {start} .. {end}  主机=[{hosts}]  事件={events}  错误={errors}  警告={warnings}"
+        }
+        "Downloaded bundle {id} to {path} ({size} bytes)" => {
+            "已下载诊断包 {id} 到 {path}（{size} 字节）"
+        }
+        "Deleted bundle {id} from the center" => "已从诊断中心删除诊断包 {id}",
+        "Users on the center:" => "诊断中心成员：",
+        "  {name}  {role}" => "  {name}  {role}",
+        "Created user {name} ({role})" => "已创建成员 {name}（{role}）",
+        "Token (shown once): {token}" => "令牌（仅显示一次）：{token}",
+        "Deleted user {name}" => "已删除成员 {name}",
         _ => return None,
     })
 }

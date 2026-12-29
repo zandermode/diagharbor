@@ -2,6 +2,25 @@
 
 All notable changes to DiagHarbor are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] — 2026-12-29
+
+Team infrastructure — the fourth stage of the product roadmap: a self-hosted diagnostic center with team permissions, bundle management and cross-host fault analysis.
+
+### Added
+
+- **Diagnostic center crate `diag-center`** (`CENTER_API_VERSION = "1.0"`) — `CenterConfig` (bind address, data directory, users file, bootstrap token, upload size/count limits; defaults `127.0.0.1:8787`, 512 MiB, 500 bundles), `CenterServer` (`bind`, `local_addr`, `serve`, `spawn`), `CenterClient` (health, me, list, show, push, delete, report, timeline, search, download, analyze, users, create_user, delete_user), `Role` (`admin`/`member`/`viewer`), `User`/`UsersFile` (offline `load`/`save`/`upsert`/`remove`/`find_by_token_hash`/`admin_count`), `BundleRecord`, `hash_token`/`generate_token`/`new_token` (SHA-256 token hashes, 64-hex random tokens).
+- **Self-hosted server `diagharbor-center`** — minimal HTTP/1.1 server on `std::net::TcpListener` (one thread per connection, 60 s timeouts, 64 KiB header limit, `Content-Length` bodies with `Expect: 100-continue`). Endpoints under `/api/v1`: `GET /health` (no auth), `GET /me`, `GET`/`POST /users`, `DELETE /users/{name}`, `GET`/`POST /bundles` (raw archive upload with `?name=`, content-addressed ids `bnd-<sha256[..16]>`, deduplicating duplicates), `GET`/`DELETE /bundles/{id}`, `GET /bundles/{id}/report?format=html|markdown|json&redact=`, `GET /bundles/{id}/timeline?limit=`, `GET /bundles/{id}/search?q=&regex=&limit=`, `GET /bundles/{id}/download`, `POST /analyze` (1–32 unique bundle ids merged with `diag-merge`). JSON error envelope `{"ok":false,"error":{"code","message"}}` with `E_PARSE`, `E_UNAUTHORIZED`, `E_FORBIDDEN`, `E_NOT_FOUND`, `E_CONFLICT`, `E_LIMIT`, `E_IO` and importer codes.
+- **Team permissions** — `Authorization: Bearer <token>` with SHA-256 hash lookup; bootstrap admin created from `DIAGHARBOR_CENTER_TOKEN` when the users file is empty; admin-only user management; members upload bundles and delete their own uploads; viewers are read-only; the last admin cannot be removed (409).
+- **Bundle management and fault analysis** — uploads are written to a temp file, imported and validated with the standard adapter registry, then moved to `<data-dir>/bundles/<id>/bundle.zip` and indexed atomically in `index.json`; `report`, `timeline`, `search` and `analyze` reopen stored bundles on demand; deleting a bundle removes its directory and index entry.
+- **`diagharbor-center` binary** — `serve` (`--bind`, `--data-dir`, `--users`, `--bootstrap-token-env`, `--max-bundle-bytes`, `--max-bundles`), `token`, `add-user` (offline user management, generates and prints a token once when `--token-env` is omitted), `hash-token`.
+- **`diag-harbor center` CLI client** — `health`, `whoami`, `push`, `list`, `show`, `report`, `timeline`, `search`, `analyze`, `download`, `delete`, `users`, `user-add`, `user-delete`; server URL from `--server` or `$DIAGHARBOR_CENTER_URL`, bearer token from `--token-env` (default `DIAGHARBOR_CENTER_TOKEN`); overwrite-protected `--output` files (exit 7); `--json` output and localized text output (English / 简体中文).
+- **Documentation** — `docs/CENTER.md` (quick start, roles and permissions, CLI client, server binary, HTTP API v1, storage layout, Rust library, security notes, testing); ARCHITECTURE, DEVELOPER_API, LOCALIZATION, ROADMAP (stage 4 → Done, Phase 9), TESTING and FORMAT_SUPPORT updated; README (English and Chinese) updated.
+- **Tests** — `diag-center` 4 unit tests + 6 integration tests against a real server on `127.0.0.1:0` (health/auth/users, upload/list/show/report/timeline/search/download/delete, role permissions, multi-bundle analysis and persistence across restart, oversized/invalid/excess upload rejection, client validation); CLI integration tests driving a real center through every `center` subcommand (JSON/text output, roles, error exit codes, overwrite protection, URL/token validation).
+
+### Changed
+
+- **Version metadata** bumped to **0.9.0** (`Cargo.toml`, desktop `Cargo.toml`, `tauri.conf.json`, `package.json`, `package-lock.json`, both `Cargo.lock` files, `docs/FORMAT_SUPPORT.md`).
+
 ## [0.8.0] — 2026-12-29
 
 Developer ecosystem — the third stage of the product roadmap: GitHub Issues, GitLab and Jira integrations, plus one-click diagnostic bundles from third-party applications.
@@ -311,7 +330,8 @@ First complete development line (Phases 0–6): core crates, CLI, desktop app an
 - Property-based/fuzz harnesses and desktop UI end-to-end tests are not yet present.
 - DevDiag and ReproPack adapters are `beta`.
 
-[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/zandermode/diagharbor/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/zandermode/diagharbor/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/zandermode/diagharbor/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/zandermode/diagharbor/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/zandermode/diagharbor/compare/v0.5.3...v0.6.0

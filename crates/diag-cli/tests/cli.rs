@@ -2350,3 +2350,430 @@ fn issue_collect_one_click_collects_then_drafts() {
     ]);
     assert_eq_code(&out, 0);
 }
+
+// ---------------------------------------------------------------------------
+// Self-hosted diagnostic center client (v0.9.0)
+// ---------------------------------------------------------------------------
+
+const CENTER_ADMIN_TOKEN: &str = "cli-center-admin-token-0123456789";
+
+fn start_center(data_dir: &Path) -> diag_center::CenterHandle {
+    let config = diag_center::CenterConfig::new(data_dir)
+        .with_bind("127.0.0.1:0")
+        .with_bootstrap_token(Some(CENTER_ADMIN_TOKEN.to_string()));
+    diag_center::CenterServer::bind(config)
+        .unwrap()
+        .spawn()
+        .unwrap()
+}
+
+#[test]
+fn center_cli_health_push_list_report_timeline_search_analyze_download_delete() {
+    let dir = tempdir().unwrap();
+    let handle = start_center(&dir.path().join("center-data"));
+    let url = handle.url();
+    let bundle = before_bundle(dir.path());
+    let bundle_arg = bundle.to_str().unwrap();
+
+    // Health needs no token.
+    let out = run_with_env(
+        &["center", "health", "--server", &url, "--json"],
+        &[
+            ("DIAGHARBOR_CENTER_URL", ""),
+            ("DIAGHARBOR_CENTER_TOKEN", ""),
+        ],
+    );
+    assert_eq_code(&out, 0);
+    let v = parse_json_stdout(&out);
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["service"], "diagharbor-center");
+    assert_eq!(v["api_version"], "1.0");
+    assert_eq!(v["bundles"], 0);
+    let out = run(&["center", "health", "--server", &url]);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("is healthy"), "{}", stdout(&out));
+
+    // Push through the default token environment variable.
+    let env = [
+        ("DIAGHARBOR_CENTER_URL", url.as_str()),
+        ("DIAGHARBOR_CENTER_TOKEN", CENTER_ADMIN_TOKEN),
+    ];
+    let out = run_with_env(
+        &["center", "push", bundle_arg, "--name", "web-01", "--json"],
+        &env,
+    );
+    assert_eq_code(&out, 0);
+    let pushed = parse_json_stdout(&out);
+    assert_eq!(pushed["ok"], true);
+    assert_eq!(pushed["duplicate"], false);
+    let id = pushed["bundle"]["id"].as_str().unwrap().to_string();
+    assert!(id.starts_with("bnd-"), "{id}");
+    assert_eq!(pushed["bundle"]["name"], "web-01");
+    assert_eq!(pushed["bundle"]["uploaded_by"], "admin");
+
+    // Uploading the same bytes again is deduplicated.
+    let out = run_with_env(&["center", "push", bundle_arg, "--json"], &env);
+    assert_eq_code(&out, 0);
+    let again = parse_json_stdout(&out);
+    assert_eq!(again["duplicate"], true);
+    assert_eq!(again["bundle"]["id"], id.as_str());
+    let out = run_with_env(&["center", "push", bundle_arg], &env);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("already exists"), "{}", stdout(&out));
+
+    // Push through a custom --token-env variable.
+    let out = run_with_env(
+        &[
+            "center",
+            "push",
+            bundle_arg,
+            "--server",
+            &url,
+            "--token-env",
+            "CUSTOM_CENTER_TOKEN",
+            "--json",
+        ],
+        &[("CUSTOM_CENTER_TOKEN", CENTER_ADMIN_TOKEN)],
+    );
+    assert_eq_code(&out, 0);
+
+    // List and show.
+    let out = run_with_env(&["center", "list", "--json"], &env);
+    assert_eq_code(&out, 0);
+    let list = parse_json_stdout(&out);
+    assert_eq!(list["bundles"].as_array().unwrap().len(), 1);
+    let out = run_with_env(&["center", "list"], &env);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains(&id), "{}", stdout(&out));
+
+    let out = run_with_env(&["center", "show", &id, "--json"], &env);
+    assert_eq_code(&out, 0);
+    assert_eq!(parse_json_stdout(&out)["bundle"]["id"], id.as_str());
+    let out = run_with_env(&["center", "show", &id], &env);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("SHA-256"), "{}", stdout(&out));
+
+    // Report: raw Markdown to stdout, HTML/JSON to files, overwrite protected.
+    let out = run_with_env(&["center", "report", &id, "--format", "markdown"], &env);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("Demo Linux"), "{}", stdout(&out));
+    let out = run_with_env(
+        &["center", "report", &id, "--format", "json", "--no-redact"],
+        &env,
+    );
+    assert_eq_code(&out, 0);
+    let _: serde_json::Value = serde_json::from_str(&stdout(&out)).unwrap();
+
+    let report_path = dir.path().join("report.html");
+    let report_arg = report_path.to_str().unwrap();
+    let out = run_with_env(
+        &[
+            "center", "report", &id, "--format", "html", "--output", report_arg, "--json",
+        ],
+        &env,
+    );
+    assert_eq_code(&out, 0);
+    assert_eq!(parse_json_stdout(&out)["output"], report_arg);
+    let html = fs::read_to_string(&report_path).unwrap();
+    assert!(html.contains("<html"), "{html}");
+    let out = run_with_env(
+        &[
+            "center", "report", &id, "--format", "html", "--output", report_arg,
+        ],
+        &env,
+    );
+    assert_eq_code(&out, 7);
+    let out = run_with_env(
+        &[
+            "center", "report", &id, "--format", "markdown", "--output", report_arg, "--force",
+        ],
+        &env,
+    );
+    assert_eq_code(&out, 0);
+    assert!(
+        stdout(&out).contains("Saved markdown report"),
+        "{}",
+        stdout(&out)
+    );
+
+    // Timeline and search.
+    let out = run_with_env(
+        &["center", "timeline", &id, "--limit", "10", "--json"],
+        &env,
+    );
+    assert_eq_code(&out, 0);
+    let timeline = parse_json_stdout(&out);
+    assert!(
+        !timeline["timeline"]["entries"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "{timeline}"
+    );
+    let out = run_with_env(&["center", "timeline", &id], &env);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("Timeline for"), "{}", stdout(&out));
+
+    let out = run_with_env(&["center", "search", &id, "database", "--json"], &env);
+    assert_eq_code(&out, 0);
+    let search = parse_json_stdout(&out);
+    assert!(
+        !search["result"]["hits"].as_array().unwrap().is_empty(),
+        "{search}"
+    );
+    let out = run_with_env(&["center", "search", &id, "database"], &env);
+    assert_eq_code(&out, 0);
+    assert!(
+        stdout(&out).contains("var/log/app.log:"),
+        "{}",
+        stdout(&out)
+    );
+    let out = run_with_env(&["center", "search", &id, "^ERROR", "--regex"], &env);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("ERROR"), "{}", stdout(&out));
+    let out = run_with_env(&["center", "search", &id, "no-such-text-anywhere"], &env);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("No matches"), "{}", stdout(&out));
+
+    // Cross-host analysis with a single stored bundle.
+    let out = run_with_env(&["center", "analyze", &id, "--json"], &env);
+    assert_eq_code(&out, 0);
+    let analysis = parse_json_stdout(&out);
+    assert_eq!(analysis["ok"], true);
+    assert_eq!(analysis["analysis"]["hosts"].as_array().unwrap().len(), 1);
+    let out = run_with_env(&["center", "analyze", &id], &env);
+    assert_eq_code(&out, 0);
+    assert!(
+        stdout(&out).contains("Analyzed 1 bundle(s)"),
+        "{}",
+        stdout(&out)
+    );
+
+    // Download returns the exact uploaded bytes; overwrite protected.
+    let download_path = dir.path().join("downloaded.zip");
+    let download_arg = download_path.to_str().unwrap();
+    let out = run_with_env(
+        &[
+            "center",
+            "download",
+            &id,
+            "--output",
+            download_arg,
+            "--json",
+        ],
+        &env,
+    );
+    assert_eq_code(&out, 0);
+    assert_eq!(
+        fs::read(&download_path).unwrap(),
+        fs::read(&bundle).unwrap()
+    );
+    let out = run_with_env(&["center", "download", &id, "--output", download_arg], &env);
+    assert_eq_code(&out, 7);
+    let out = run_with_env(
+        &[
+            "center",
+            "download",
+            &id,
+            "--output",
+            download_arg,
+            "--force",
+        ],
+        &env,
+    );
+    assert_eq_code(&out, 0);
+    assert!(
+        stdout(&out).contains("Downloaded bundle"),
+        "{}",
+        stdout(&out)
+    );
+
+    // Delete, then list is empty.
+    let out = run_with_env(&["center", "delete", &id, "--json"], &env);
+    assert_eq_code(&out, 0);
+    assert_eq!(parse_json_stdout(&out)["deleted"], id.as_str());
+    let out = run_with_env(&["center", "list"], &env);
+    assert_eq_code(&out, 0);
+    assert!(
+        stdout(&out).contains("No bundles stored"),
+        "{}",
+        stdout(&out)
+    );
+    let out = run_with_env(&["center", "show", &id, "--json"], &env);
+    assert_eq_code(&out, 3);
+    let err = parse_json_stderr(&out);
+    assert_eq!(err["ok"], false);
+}
+
+#[test]
+fn center_cli_users_roles_and_errors() {
+    let dir = tempdir().unwrap();
+    let handle = start_center(&dir.path().join("center-data"));
+    let url = handle.url();
+    let bundle = before_bundle(dir.path());
+    let bundle_arg = bundle.to_str().unwrap();
+    let admin_env = [
+        ("DIAGHARBOR_CENTER_URL", url.as_str()),
+        ("DIAGHARBOR_CENTER_TOKEN", CENTER_ADMIN_TOKEN),
+    ];
+
+    let out = run_with_env(&["center", "whoami"], &admin_env);
+    assert_eq_code(&out, 0);
+    assert!(stdout(&out).contains("admin (admin)"), "{}", stdout(&out));
+
+    // Admin creates a viewer and a member; the token is shown once.
+    let out = run_with_env(
+        &["center", "user-add", "vera", "--role", "viewer", "--json"],
+        &admin_env,
+    );
+    assert_eq_code(&out, 0);
+    let created = parse_json_stdout(&out);
+    assert_eq!(created["user"]["name"], "vera");
+    assert_eq!(created["user"]["role"], "viewer");
+    let viewer_token = created["token"].as_str().unwrap().to_string();
+    assert_eq!(viewer_token.len(), 64);
+
+    let out = run_with_env(
+        &["center", "user-add", "bob", "--role", "member"],
+        &admin_env,
+    );
+    assert_eq_code(&out, 0);
+    assert!(
+        stdout(&out).contains("Created user bob (member)"),
+        "{}",
+        stdout(&out)
+    );
+    assert!(
+        stdout(&out).contains("Token (shown once):"),
+        "{}",
+        stdout(&out)
+    );
+    let bob_token = stdout(&out)
+        .lines()
+        .find_map(|l| l.strip_prefix("Token (shown once): "))
+        .unwrap()
+        .to_string();
+
+    let out = run_with_env(&["center", "users", "--json"], &admin_env);
+    assert_eq_code(&out, 0);
+    let users = parse_json_stdout(&out);
+    assert_eq!(users["users"].as_array().unwrap().len(), 3);
+    let out = run_with_env(&["center", "users"], &admin_env);
+    assert_eq_code(&out, 0);
+    assert!(
+        stdout(&out).contains("Users on the center:"),
+        "{}",
+        stdout(&out)
+    );
+    assert!(stdout(&out).contains("vera"), "{}", stdout(&out));
+
+    // Viewers can read but not upload, delete or manage users.
+    let viewer_env = [
+        ("DIAGHARBOR_CENTER_URL", url.as_str()),
+        ("DIAGHARBOR_CENTER_TOKEN", viewer_token.as_str()),
+    ];
+    let out = run_with_env(&["center", "whoami", "--json"], &viewer_env);
+    assert_eq_code(&out, 0);
+    assert_eq!(parse_json_stdout(&out)["user"]["role"], "viewer");
+    let out = run_with_env(&["center", "push", bundle_arg, "--json"], &viewer_env);
+    assert_eq_code(&out, 10);
+    assert_eq!(parse_json_stderr(&out)["ok"], false);
+    let out = run_with_env(
+        &["center", "user-add", "eve", "--role", "member", "--json"],
+        &viewer_env,
+    );
+    assert_eq_code(&out, 10);
+
+    // Members can upload; only the uploader or an admin can delete.
+    let bob_env = [
+        ("DIAGHARBOR_CENTER_URL", url.as_str()),
+        ("DIAGHARBOR_CENTER_TOKEN", bob_token.as_str()),
+    ];
+    let out = run_with_env(&["center", "push", bundle_arg, "--json"], &bob_env);
+    assert_eq_code(&out, 0);
+    let id = parse_json_stdout(&out)["bundle"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let out = run_with_env(&["center", "delete", &id, "--json"], &viewer_env);
+    assert_eq_code(&out, 10);
+    let out = run_with_env(&["center", "delete", &id, "--json"], &bob_env);
+    assert_eq_code(&out, 0);
+    assert_eq!(parse_json_stdout(&out)["deleted"], id.as_str());
+
+    // Delete a user; deleting an unknown user is a 404.
+    let out = run_with_env(&["center", "user-delete", "vera", "--json"], &admin_env);
+    assert_eq_code(&out, 0);
+    assert_eq!(parse_json_stdout(&out)["deleted"], "vera");
+    let out = run_with_env(&["center", "user-delete", "vera", "--json"], &admin_env);
+    assert_eq_code(&out, 3);
+}
+
+#[test]
+fn center_cli_validates_server_url_and_token_env() {
+    let dir = tempdir().unwrap();
+    let handle = start_center(&dir.path().join("center-data"));
+    let url = handle.url();
+    let empty = [
+        ("DIAGHARBOR_CENTER_URL", ""),
+        ("DIAGHARBOR_CENTER_TOKEN", ""),
+    ];
+
+    // Missing server URL.
+    let out = run_with_env(&["center", "health", "--json"], &empty);
+    assert_eq_code(&out, 5);
+    let err = parse_json_stderr(&out);
+    assert_eq!(err["ok"], false);
+    assert!(
+        err["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("DIAGHARBOR_CENTER_URL"),
+        "{err}"
+    );
+
+    // Missing bearer token.
+    let out = run_with_env(&["center", "list", "--server", &url, "--json"], &empty);
+    assert_eq_code(&out, 5);
+    let err = parse_json_stderr(&out);
+    assert!(
+        err["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("DIAGHARBOR_CENTER_TOKEN"),
+        "{err}"
+    );
+
+    // Wrong token is rejected by the server.
+    let out = run_with_env(
+        &["center", "list", "--server", &url, "--json"],
+        &[("DIAGHARBOR_CENTER_TOKEN", "not-the-token")],
+    );
+    assert_eq_code(&out, 10);
+    let err = parse_json_stderr(&out);
+    assert!(
+        err["error"]["message"].as_str().unwrap().contains("401"),
+        "{err}"
+    );
+
+    // Invalid server URL scheme.
+    let out = run_with_env(
+        &[
+            "center",
+            "health",
+            "--server",
+            "ftp://example.test",
+            "--json",
+        ],
+        &empty,
+    );
+    assert_eq_code(&out, 5);
+    let err = parse_json_stderr(&out);
+    assert!(
+        err["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("http://"),
+        "{err}"
+    );
+}

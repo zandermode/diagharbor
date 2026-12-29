@@ -17,6 +17,7 @@ members = [
     "crates/diag-report",
     "crates/diag-store",
     "crates/diag-issue",
+    "crates/diag-center",
     "crates/diag-cli",
     "crates/diag-tests",
     "crates/diag-adapter-example",
@@ -28,7 +29,7 @@ members = [
 exclude = ["apps/desktop/src-tauri/target"]
 
 [workspace.package]
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 rust-version = "1.93"
 license = "Apache-2.0"
@@ -82,6 +83,7 @@ diag-redact = { path = "crates/diag-redact" }
 diag-report = { path = "crates/diag-report" }
 diag-store = { path = "crates/diag-store" }
 diag-issue = { path = "crates/diag-issue" }
+diag-center = { path = "crates/diag-center" }
 diag-adapter-wasm = { path = "crates/diag-adapter-wasm" }
 diag-plugin-sdk = { path = "crates/diag-plugin-sdk" }
 

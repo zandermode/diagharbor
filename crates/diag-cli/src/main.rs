@@ -397,6 +397,11 @@ enum Commands {
         #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
     },
+    /// Manage bundles on a self-hosted DiagHarbor diagnostic center.
+    Center {
+        #[command(subcommand)]
+        command: CenterCommand,
+    },
     /// Save and run local analysis notebooks (saved deterministic queries).
     Notebook {
         #[command(subcommand)]
@@ -523,6 +528,167 @@ impl From<IssueTargetArg> for diag_issue::IssueTarget {
             IssueTargetArg::GitHub => Self::GitHub,
             IssueTargetArg::GitLab => Self::GitLab,
             IssueTargetArg::Jira => Self::Jira,
+        }
+    }
+}
+
+/// Connection options shared by every `diag-harbor center` subcommand.
+#[derive(clap::Args, Debug)]
+struct CenterConnArgs {
+    /// Center base URL, e.g. http://127.0.0.1:8787. Defaults to $DIAGHARBOR_CENTER_URL.
+    #[arg(long, value_name = "URL")]
+    server: Option<String>,
+    /// Environment variable holding the bearer token (default: DIAGHARBOR_CENTER_TOKEN).
+    #[arg(long, value_name = "VAR")]
+    token_env: Option<String>,
+}
+
+#[derive(Subcommand, Debug)]
+enum CenterCommand {
+    /// Check that a diagnostic center is reachable.
+    Health {
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Show the authenticated center user and role.
+    Whoami {
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Upload a bundle archive to the center.
+    Push {
+        /// Bundle archive to upload (ZIP, 7z, TAR, TAR.GZ or TAR.XZ).
+        bundle: PathBuf,
+        /// Name stored with the bundle. Defaults to the file name.
+        #[arg(long)]
+        name: Option<String>,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// List bundles stored on the center.
+    List {
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Show one bundle record.
+    Show {
+        /// Bundle id (for example bnd-0123456789abcdef).
+        id: String,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Render a stored bundle as an HTML, Markdown or JSON report.
+    Report {
+        /// Bundle id (for example bnd-0123456789abcdef).
+        id: String,
+        /// Report format: html, markdown or json.
+        #[arg(long, value_enum, default_value_t = ExportFormat::Html)]
+        format: ExportFormat,
+        /// Disable the default redaction pass.
+        #[arg(long)]
+        no_redact: bool,
+        /// Write the report to this file instead of stdout. Refuses to overwrite unless --force is given.
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+        /// Allow replacing an existing --output file.
+        #[arg(long)]
+        force: bool,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Show the merged timeline of a stored bundle.
+    Timeline {
+        /// Bundle id (for example bnd-0123456789abcdef).
+        id: String,
+        /// Maximum number of timeline entries.
+        #[arg(long, default_value_t = 200)]
+        limit: usize,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Search file contents of a stored bundle.
+    Search {
+        /// Bundle id (for example bnd-0123456789abcdef).
+        id: String,
+        /// Search query (literal, or regex with --regex).
+        query: String,
+        /// Treat the query as a regular expression.
+        #[arg(long)]
+        regex: bool,
+        /// Maximum number of hits.
+        #[arg(long, default_value_t = 200)]
+        limit: usize,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Merge several stored bundles for cross-host fault analysis.
+    Analyze {
+        /// Bundle ids to analyze together.
+        #[arg(required = true)]
+        ids: Vec<String>,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Download a stored bundle archive.
+    Download {
+        /// Bundle id (for example bnd-0123456789abcdef).
+        id: String,
+        /// Output file. Refuses to overwrite unless --force is given.
+        #[arg(long, short)]
+        output: PathBuf,
+        /// Allow replacing an existing --output file.
+        #[arg(long)]
+        force: bool,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Delete a stored bundle.
+    Delete {
+        /// Bundle id (for example bnd-0123456789abcdef).
+        id: String,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// List center users (admin only).
+    Users {
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Create a center user and print its token once (admin only).
+    UserAdd {
+        /// User name.
+        name: String,
+        /// User role: admin, member or viewer.
+        #[arg(long, value_enum, default_value_t = CenterRoleArg::Member)]
+        role: CenterRoleArg,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+    /// Delete a center user (admin only).
+    UserDelete {
+        /// User name.
+        name: String,
+        #[command(flatten)]
+        conn: CenterConnArgs,
+    },
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum CenterRoleArg {
+    #[value(name = "admin")]
+    Admin,
+    #[value(name = "member")]
+    Member,
+    #[value(name = "viewer")]
+    Viewer,
+}
+
+impl From<CenterRoleArg> for diag_center::Role {
+    fn from(value: CenterRoleArg) -> Self {
+        match value {
+            CenterRoleArg::Admin => Self::Admin,
+            CenterRoleArg::Member => Self::Member,
+            CenterRoleArg::Viewer => Self::Viewer,
         }
     }
 }
@@ -2937,6 +3103,581 @@ fn cmd_issue(
     Ok(0)
 }
 
+fn center_server_url(server: Option<&str>) -> DiagResult<String> {
+    if let Some(url) = server.map(str::trim).filter(|s| !s.is_empty()) {
+        return Ok(url.to_string());
+    }
+    match std::env::var(diag_center::DEFAULT_SERVER_ENV) {
+        Ok(value) if !value.trim().is_empty() => Ok(value.trim().to_string()),
+        _ => Err(DiagError::Parse(t(
+            "center server URL is required: pass --server URL or set DIAGHARBOR_CENTER_URL",
+        ))),
+    }
+}
+
+fn center_token(token_env: Option<&str>) -> DiagResult<String> {
+    let var = token_env
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(diag_center::DEFAULT_TOKEN_ENV);
+    match std::env::var(var) {
+        Ok(value) if !value.trim().is_empty() => Ok(value.trim().to_string()),
+        _ => Err(DiagError::Parse(tf(
+            "environment variable {var} is not set or empty (center bearer token)",
+            &[("var", var)],
+        ))),
+    }
+}
+
+fn center_client(
+    conn: &CenterConnArgs,
+    require_auth: bool,
+) -> DiagResult<diag_center::CenterClient> {
+    let server = center_server_url(conn.server.as_deref())?;
+    let token = if require_auth {
+        Some(center_token(conn.token_env.as_deref())?)
+    } else {
+        None
+    };
+    diag_center::CenterClient::new(server, token)
+}
+
+fn json_str<'a>(value: &'a serde_json::Value, key: &str) -> &'a str {
+    value.get(key).and_then(|v| v.as_str()).unwrap_or("")
+}
+
+fn json_u64(value: &serde_json::Value, key: &str) -> u64 {
+    value.get(key).and_then(|v| v.as_u64()).unwrap_or(0)
+}
+
+fn center_report_format(format: ExportFormat) -> &'static str {
+    match format {
+        ExportFormat::Html => "html",
+        ExportFormat::Markdown => "markdown",
+        ExportFormat::Json => "json",
+    }
+}
+
+fn write_new_file(path: &Path, bytes: &[u8], force: bool) -> DiagResult<()> {
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true);
+    if force {
+        opts.create(true).truncate(true);
+    } else {
+        opts.create_new(true);
+    }
+    let mut file = opts.open(path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            DiagError::Export(tf(
+                "refusing to overwrite existing file {path} (pass --force to replace it)",
+                &[("path", &path.display().to_string())],
+            ))
+        } else {
+            DiagError::Io(format!("{}: {e}", path.display()))
+        }
+    })?;
+    file.write_all(bytes)?;
+    Ok(())
+}
+
+fn cmd_center(command: CenterCommand, json: bool, verbose: u8) -> DiagResult<i32> {
+    match command {
+        CenterCommand::Health { conn } => {
+            let client = center_client(&conn, false)?;
+            let value = client.health()?;
+            if verbose > 0 {
+                eprintln!(
+                    "[diag-harbor] center: GET {}/api/v1/health",
+                    client.server()
+                );
+            }
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            print_text(&tf(
+                "Diagnostic center {server} is healthy (API v{version}, {bundles} bundle(s))",
+                &[
+                    ("server", client.server()),
+                    ("version", json_str(&value, "api_version")),
+                    ("bundles", &json_u64(&value, "bundles").to_string()),
+                ],
+            ))?;
+            Ok(0)
+        }
+        CenterCommand::Whoami { conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.me()?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let user = value.get("user").cloned().unwrap_or_default();
+            print_text(&tf(
+                "Signed in as {name} ({role})",
+                &[
+                    ("name", json_str(&user, "name")),
+                    ("role", json_str(&user, "role")),
+                ],
+            ))?;
+            Ok(0)
+        }
+        CenterCommand::Push { bundle, name, conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.push(&bundle, name.as_deref())?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let record = value.get("bundle").cloned().unwrap_or_default();
+            let duplicate = value
+                .get("duplicate")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let key = if duplicate {
+                "Bundle {id} already exists on the center ({name}, {findings} finding(s))"
+            } else {
+                "Uploaded bundle {id} to the center ({name}, {findings} finding(s))"
+            };
+            print_text(&tf(
+                key,
+                &[
+                    ("id", json_str(&record, "id")),
+                    ("name", json_str(&record, "name")),
+                    ("findings", &json_u64(&record, "finding_count").to_string()),
+                ],
+            ))?;
+            Ok(0)
+        }
+        CenterCommand::List { conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.list()?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let bundles = value
+                .get("bundles")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            if bundles.is_empty() {
+                print_text(&t("No bundles stored on the center"))?;
+                return Ok(0);
+            }
+            let mut lines = vec![t("Bundles on the center:")];
+            for record in &bundles {
+                lines.push(tf(
+                    "  {id}  {name}  by {uploaded_by}  {uploaded_at}  findings={findings} critical={critical}",
+                    &[
+                        ("id", json_str(record, "id")),
+                        ("name", json_str(record, "name")),
+                        ("uploaded_by", json_str(record, "uploaded_by")),
+                        ("uploaded_at", json_str(record, "uploaded_at")),
+                        ("findings", &json_u64(record, "finding_count").to_string()),
+                        (
+                            "critical",
+                            &json_u64(record, "critical_finding_count").to_string(),
+                        ),
+                    ],
+                ));
+            }
+            print_text(&lines.join("\n"))?;
+            Ok(0)
+        }
+        CenterCommand::Show { id, conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.show(&id)?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let record = value.get("bundle").cloned().unwrap_or_default();
+            let lines = vec![
+                tf("Bundle       : {id}", &[("id", json_str(&record, "id"))]),
+                tf(
+                    "Name         : {name}",
+                    &[("name", json_str(&record, "name"))],
+                ),
+                tf(
+                    "Title        : {title}",
+                    &[("title", json_str(&record, "title"))],
+                ),
+                tf(
+                    "Host         : {host}",
+                    &[("host", json_str(&record, "host"))],
+                ),
+                tf(
+                    "SHA-256      : {sha}",
+                    &[("sha", json_str(&record, "sha256"))],
+                ),
+                tf(
+                    "Size         : {size} bytes",
+                    &[("size", &json_u64(&record, "size_bytes").to_string())],
+                ),
+                tf(
+                    "Uploaded by  : {by} at {at}",
+                    &[
+                        ("by", json_str(&record, "uploaded_by")),
+                        ("at", json_str(&record, "uploaded_at")),
+                    ],
+                ),
+                tf(
+                    "Adapter      : {adapter} ({adapter_name})",
+                    &[
+                        ("adapter", json_str(&record, "adapter_id")),
+                        ("adapter_name", json_str(&record, "adapter_name")),
+                    ],
+                ),
+                tf(
+                    "Parse status : {status}",
+                    &[("status", json_str(&record, "parse_status"))],
+                ),
+                tf(
+                    "Findings     : {findings} ({critical} critical)",
+                    &[
+                        ("findings", &json_u64(&record, "finding_count").to_string()),
+                        (
+                            "critical",
+                            &json_u64(&record, "critical_finding_count").to_string(),
+                        ),
+                    ],
+                ),
+                tf(
+                    "Events       : {events} ({errors} errors, {warnings} warnings)",
+                    &[
+                        ("events", &json_u64(&record, "event_count").to_string()),
+                        ("errors", &json_u64(&record, "error_count").to_string()),
+                        ("warnings", &json_u64(&record, "warning_count").to_string()),
+                    ],
+                ),
+                tf(
+                    "Files        : {files}",
+                    &[("files", &json_u64(&record, "file_count").to_string())],
+                ),
+                tf(
+                    "Schema       : {schema}",
+                    &[("schema", json_str(&record, "schema_version"))],
+                ),
+            ];
+            print_text(&lines.join("\n"))?;
+            Ok(0)
+        }
+        CenterCommand::Report {
+            id,
+            format,
+            no_redact,
+            output,
+            force,
+            conn,
+        } => {
+            let client = center_client(&conn, true)?;
+            let format_name = center_report_format(format);
+            let report = client.report(&id, format_name, !no_redact)?;
+            if let Some(output) = output {
+                write_output(&output, &report, force, &[])?;
+                if json {
+                    print_json(&serde_json::json!({
+                        "ok": true,
+                        "bundle_id": id,
+                        "format": format_name,
+                        "output": output.display().to_string(),
+                        "size_bytes": report.len(),
+                    }))?;
+                } else {
+                    print_text(&tf(
+                        "Saved {format} report for {id} to {path} ({size} bytes)",
+                        &[
+                            ("format", format_name),
+                            ("id", &id),
+                            ("path", &output.display().to_string()),
+                            ("size", &report.len().to_string()),
+                        ],
+                    ))?;
+                }
+                return Ok(0);
+            }
+            let stdout = std::io::stdout();
+            let mut lock = stdout.lock();
+            lock.write_all(report.as_bytes())?;
+            if !report.ends_with('\n') {
+                lock.write_all(b"\n")?;
+            }
+            lock.flush()?;
+            Ok(0)
+        }
+        CenterCommand::Timeline { id, limit, conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.timeline(&id, Some(limit))?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let timeline = value.get("timeline").cloned().unwrap_or_default();
+            let dated = timeline
+                .get("entries")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let undated = timeline
+                .get("undated")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let truncated = timeline
+                .get("truncated")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let mut lines = vec![tf(
+                "Timeline for {id}: {dated} dated, {undated} undated, truncated={truncated}",
+                &[
+                    ("id", &id),
+                    ("dated", &dated.len().to_string()),
+                    ("undated", &undated.len().to_string()),
+                    ("truncated", if truncated { "yes" } else { "no" }),
+                ],
+            )];
+            for event in dated.iter().chain(undated.iter()) {
+                let timestamp = event
+                    .get("timestamp_utc")
+                    .and_then(|v| v.as_str())
+                    .or_else(|| event.get("timestamp_raw").and_then(|v| v.as_str()))
+                    .unwrap_or("undated");
+                lines.push(tf(
+                    "{ts} [{severity}] {message}",
+                    &[
+                        ("ts", timestamp),
+                        ("severity", json_str(event, "severity")),
+                        ("message", json_str(event, "message")),
+                    ],
+                ));
+            }
+            print_text(&lines.join("\n"))?;
+            Ok(0)
+        }
+        CenterCommand::Search {
+            id,
+            query,
+            regex,
+            limit,
+            conn,
+        } => {
+            let client = center_client(&conn, true)?;
+            let value = client.search(&id, &query, regex, Some(limit))?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let result = value.get("result").cloned().unwrap_or_default();
+            let hits = result
+                .get("hits")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let truncated = result
+                .get("truncated")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if hits.is_empty() {
+                print_text(&tf(
+                    "No matches for {query} in {id}",
+                    &[("query", &query), ("id", &id)],
+                ))?;
+                return Ok(0);
+            }
+            let mut lines = vec![tf(
+                "Search results for {query} in {id}: {n} hit(s)",
+                &[
+                    ("query", &query),
+                    ("id", &id),
+                    ("n", &hits.len().to_string()),
+                ],
+            )];
+            if truncated {
+                lines.push(t("Results truncated — raise --limit for more hits"));
+            }
+            for hit in &hits {
+                lines.push(tf(
+                    "{path}:{line}:{column}: {text}",
+                    &[
+                        ("path", json_str(hit, "path")),
+                        ("line", &json_u64(hit, "line").to_string()),
+                        ("column", &json_u64(hit, "column").to_string()),
+                        ("text", json_str(hit, "line_text")),
+                    ],
+                ));
+            }
+            print_text(&lines.join("\n"))?;
+            Ok(0)
+        }
+        CenterCommand::Analyze { ids, conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.analyze(&ids)?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let analysis = value.get("analysis").cloned().unwrap_or_default();
+            let count = |key: &str| -> String {
+                analysis
+                    .get(key)
+                    .and_then(|v| v.as_array())
+                    .map(|a| a.len())
+                    .unwrap_or(0)
+                    .to_string()
+            };
+            let truncated = analysis
+                .get("truncated")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+                || analysis
+                    .get("clusters_truncated")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+            let mut lines = vec![tf(
+                "Analyzed {n} bundle(s): {hosts} host(s), {events} event(s), {findings} finding(s), {clusters} cluster(s)",
+                &[
+                    ("n", &ids.len().to_string()),
+                    ("hosts", &count("hosts")),
+                    ("events", &count("entries")),
+                    ("findings", &count("findings")),
+                    ("clusters", &count("clusters")),
+                ],
+            )];
+            if truncated {
+                lines.push(t(
+                    "Analysis was truncated — narrow the inputs for full detail",
+                ));
+            }
+            if let Some(clusters) = analysis.get("clusters").and_then(|v| v.as_array()) {
+                for cluster in clusters {
+                    let hosts: Vec<&str> = cluster
+                        .get("hosts")
+                        .and_then(|v| v.as_array())
+                        .map(|a| a.iter().filter_map(|h| h.as_str()).collect())
+                        .unwrap_or_default();
+                    lines.push(tf(
+                        "  cluster {start} .. {end}  hosts=[{hosts}]  events={events}  errors={errors}  warnings={warnings}",
+                        &[
+                            ("start", json_str(cluster, "start")),
+                            ("end", json_str(cluster, "end")),
+                            ("hosts", &hosts.join(", ")),
+                            ("events", &json_u64(cluster, "event_count").to_string()),
+                            ("errors", &json_u64(cluster, "error_count").to_string()),
+                            ("warnings", &json_u64(cluster, "warning_count").to_string()),
+                        ],
+                    ));
+                }
+            }
+            print_text(&lines.join("\n"))?;
+            Ok(0)
+        }
+        CenterCommand::Download {
+            id,
+            output,
+            force,
+            conn,
+        } => {
+            let client = center_client(&conn, true)?;
+            let bytes = client.download(&id)?;
+            write_new_file(&output, &bytes, force)?;
+            if json {
+                print_json(&serde_json::json!({
+                    "ok": true,
+                    "bundle_id": id,
+                    "output": output.display().to_string(),
+                    "size_bytes": bytes.len(),
+                }))?;
+            } else {
+                print_text(&tf(
+                    "Downloaded bundle {id} to {path} ({size} bytes)",
+                    &[
+                        ("id", &id),
+                        ("path", &output.display().to_string()),
+                        ("size", &bytes.len().to_string()),
+                    ],
+                ))?;
+            }
+            Ok(0)
+        }
+        CenterCommand::Delete { id, conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.delete(&id)?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            print_text(&tf(
+                "Deleted bundle {id} from the center",
+                &[("id", json_str(&value, "deleted"))],
+            ))?;
+            Ok(0)
+        }
+        CenterCommand::Users { conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.users()?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let users = value
+                .get("users")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let mut lines = vec![t("Users on the center:")];
+            for user in &users {
+                lines.push(tf(
+                    "  {name}  {role}",
+                    &[
+                        ("name", json_str(user, "name")),
+                        ("role", json_str(user, "role")),
+                    ],
+                ));
+            }
+            print_text(&lines.join("\n"))?;
+            Ok(0)
+        }
+        CenterCommand::UserAdd { name, role, conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.create_user(&name, role.into())?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            let user = value.get("user").cloned().unwrap_or_default();
+            let lines = [
+                tf(
+                    "Created user {name} ({role})",
+                    &[
+                        ("name", json_str(&user, "name")),
+                        ("role", json_str(&user, "role")),
+                    ],
+                ),
+                tf(
+                    "Token (shown once): {token}",
+                    &[("token", json_str(&value, "token"))],
+                ),
+            ];
+            print_text(&lines.join("\n"))?;
+            Ok(0)
+        }
+        CenterCommand::UserDelete { name, conn } => {
+            let client = center_client(&conn, true)?;
+            let value = client.delete_user(&name)?;
+            if json {
+                print_json(&value)?;
+                return Ok(0);
+            }
+            print_text(&tf(
+                "Deleted user {name}",
+                &[("name", json_str(&value, "deleted"))],
+            ))?;
+            Ok(0)
+        }
+    }
+}
+
 fn cmd_spec(json: bool) -> DiagResult<i32> {
     let schemas: Vec<&str> = diag_schema::SchemaKind::all()
         .iter()
@@ -3505,6 +4246,7 @@ fn run(cli: Cli) -> DiagResult<i32> {
             verbose,
             &registry,
         ),
+        Commands::Center { command } => cmd_center(command, json, verbose),
         Commands::Notebook { command } => cmd_notebook(command, json, verbose, &registry),
         Commands::Spec => cmd_spec(json),
         Commands::Schema { name } => cmd_schema(name.as_deref(), json),

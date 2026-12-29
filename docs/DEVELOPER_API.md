@@ -81,6 +81,10 @@ fn main() -> diagharbor::DiagResult<()> {
   `create_issue`, `draft_from_path`, `submit`, `collect_and_submit`
   (see [INTEGRATIONS.md](INTEGRATIONS.md)).
 
+> The self-hosted diagnostic center server and client live in the `diag-center`
+> crate (`CenterServer`, `CenterConfig`, `CenterClient`, `Role`, `UsersFile`);
+> the facade does not re-export them. See [CENTER.md](CENTER.md).
+
 ### Stability policy
 
 - The facade version follows the workspace SemVer version; the public API
@@ -108,6 +112,11 @@ diag-harbor schema all --json
 # Draft or create a tracker issue from a bundle (tokens come from environment variables)
 diag-harbor issue bundle.zip --target github --repo acme/app --json
 diag-harbor issue --collect support-bundle.zip --target jira --project OPS --create
+
+# Self-hosted diagnostic center client (server URL and bearer token from environment)
+diag-harbor center health
+diag-harbor center push bundle.zip --name web-01
+diag-harbor center analyze bnd-0123456789abcdef bnd-fedcba9876543210 --json
 ```
 
 Exit codes are stable: `2` usage (clap), `3` not found / IO, `4` archive /
